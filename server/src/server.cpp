@@ -119,7 +119,7 @@ void Server::handleLoginRequest(int clientFd, const Protocol::PacketHeader& head
     user->isLoggedIn = true;
     server_event_user_logged_in(user->uuid);
     _clientSessions[clientFd] = user->uuid;
-    Protocol::LoginRes responsePayload(0, user->uuid);
+    Protocol::LoginRes responsePayload(1, user->uuid);
     Protocol::PacketHeader responseHeader(Protocol::OpCode::LOGIN_RES, sizeof(responsePayload));
     write(clientFd, &responseHeader, sizeof(responseHeader));
     write(clientFd, &responsePayload, sizeof(responsePayload));

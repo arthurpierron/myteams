@@ -5,7 +5,7 @@
 ##
 
 CXX			=	g++
-CXXFLAGS	=	-W -Wall -Wextra -std=c++20 -I./include -I./server/include -I./libs/myteams
+CXXFLAGS 	=	-W -Wall -Wextra -std=c++20 -I./include -I./server/include -I./client/include -I./libs/myteams
 
 LDFLAGS		=	-L./libs/myteams -lmyteams -luuid
 
@@ -16,7 +16,9 @@ SRCS_SERV	=	server/src/main.cpp \
 OBJ_SERV	=	$(SRCS_SERV:.cpp=.o)
 NAME_SERV	=	myteams_server
 
-SRCS_CLI	=	client/src/main.cpp
+SRCS_CLI	=	client/src/main.cpp	\
+				client/src/Client.cpp \
+				client/src/parseCommand.cpp \
 
 OBJ_CLI		=	$(SRCS_CLI:.cpp=.o)
 NAME_CLI	=	myteams_cli

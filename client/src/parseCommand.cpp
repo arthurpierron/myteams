@@ -1,0 +1,109 @@
+/*
+** EPITECH PROJECT, 2025
+** G-NWP-400-LIL-4-1-myteams-15
+** File description:
+** parseCommand.cpp
+*/
+
+#include "Client.hpp"
+#include <iostream>
+#include <sys/socket.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+
+void Client::sendPacket(Protocol::OpCode code, const void* data, uint16_t size) {
+    Protocol::PacketHeader header(code, size);
+    
+    if (write(_fd, &header, sizeof(header)) < 0) {
+        throw std::runtime_error("Connexion perdue lors de l'envoi de l'en-tête");
+    }
+    
+    if (size > 0 && data != nullptr) {
+        if (write(_fd, data, size) < 0) {
+            throw std::runtime_error("Connexion perdue lors de l'envoi des données");
+        }
+    }
+}
+
+bool Client::parseCommand(const std::string& input) {
+    if (input.empty()) return true;
+
+    if (input.find("/login") == 0) {
+        size_t startQuote = input.find('"');
+        size_t endQuote = input.rfind('"');
+        if (startQuote != std::string::npos && endQuote != std::string::npos && startQuote != endQuote) {
+            std::string pseudo = input.substr(startQuote + 1, endQuote - startQuote - 1);
+            Protocol::LoginReq req(pseudo);
+            _pendingUsername = pseudo;
+            sendPacket(Protocol::OpCode::LOGIN_REQ, &req, sizeof(req));
+        } else {
+            std::cout << "Syntaxe incorrecte. Essayez : /login \"votre_pseudo\"" << std::endl;
+        }
+        return true;
+    } else if (input == "/logout") {
+        sendPacket(Protocol::OpCode::LOGOUT_REQ, nullptr, 0);
+        if (!_myUuid.empty() && !_myName.empty()) {
+            client_event_logged_out(_myUuid.c_str(), _myName.c_str());
+        }
+        return false; 
+    } else if (input == "/users") {
+        sendPacket(Protocol::OpCode::USERS_REQ, nullptr, 0);
+        return true;
+    } else if (input.find("/send") == 0) {
+        size_t firstQuote = input.find('"');
+        size_t secondQuote = (firstQuote != std::string::npos) ? input.find('"', firstQuote + 1) : std::string::npos;
+        size_t thirdQuote = (secondQuote != std::string::npos) ? input.find('"', secondQuote + 1) : std::string::npos;
+        size_t fourthQuote = (thirdQuote != std::string::npos) ? input.find('"', thirdQuote + 1) : std::string::npos;
+
+        if (firstQuote != std::string::npos && secondQuote != std::string::npos && 
+            thirdQuote != std::string::npos && fourthQuote != std::string::npos) {
+            
+            std::string targetUuid = input.substr(firstQuote + 1, secondQuote - firstQuote - 1);
+            std::string messageBody = input.substr(thirdQuote + 1, fourthQuote - thirdQuote - 1);
+
+            Protocol::SendMsgReq req(targetUuid, messageBody);
+
+            sendPacket(Protocol::OpCode::SEND_MSG_REQ, &req, sizeof(req));
+        } else {
+            std::cout << "Syntaxe incorrecte. Essayez : /send \"user_uuid\" \"votre_message\"" << std::endl;
+        }
+        return true;
+    } else if (input == "/help") {
+        std::cout << "Available commands:\n"
+                  << "  /help : show help\n"
+                  << "  /login [\"user_name\"] : set the user_name used by client\n"
+                  << "  /logout : disconnect the client from the server\n"
+                  << "  /users : get the list of all users that exist on the domain\n"
+                  << "  /user [\"user_uuid\"] : get details about the requested user\n"
+                  << "  /send [\"user_uuid\"] [\"message_body\"] : send a message to specific user\n"
+                  << "  /messages [\"user_uuid\"] : list all messages exchanged with the specified user\n"
+                  << "  /subscribe [\"team_uuid\"] : subscribe to the events of a team and its sub directories (enable reception of all events from a team)\n"
+                  << "  /subscribed ?[\"team_uuid\"] : list all subscribed teams or list all users subscribed to a team\n"
+                  << "  /unsubscribe [\"team_uuid\"] : unsubscribe from a team\n"
+                  << "  /use ?[\"team_uuid\"] ?[\"channel_uuid\"] ?[\"thread_uuid\"] : Sets the command context to a team/channel/thread\n"
+                  << "  /create : based on the context, create the sub resource\n"
+                  << "  /list : based on the context, list all the sub resources\n"
+                  << "  /info : based on the context, display details of the current resource\n"
+                  << std::endl;
+        return true;
+    } else if (input.find("/user ") == 0) {
+        size_t firstQuote = input.find('"');
+        size_t secondQuote = (firstQuote != std::string::npos) ? input.find('"', firstQuote + 1) : std::string::npos;
+
+        if (firstQuote != std::string::npos && secondQuote != std::string::npos && firstQuote != secondQuote) {
+            std::string targetUuid = input.substr(firstQuote + 1, secondQuote - firstQuote - 1);
+            Protocol::UserReq req;
+            std::memset(req.userUuid, 0, Protocol::UUID_LENGTH);
+            std::strncpy(req.userUuid, targetUuid.c_str(), Protocol::UUID_LENGTH - 1);
+
+            sendPacket(Protocol::OpCode::USER_REQ, &req, sizeof(req));
+            
+        } else {
+            std::cout << "Syntaxe incorrecte. Essayez : /user \"user_uuid\"" << std::endl;
+        }
+        return true;
+    } else {
+        std::cout << "Commande non reconnue." << std::endl;
+        return true;
+    }
+}
