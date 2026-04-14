@@ -29,7 +29,7 @@ class Client {
         void connectToServer();
         bool handleUserInput();
         bool handleServerMessage();
-        void parseCommand(const std::string& input);
+        bool parseCommand(const std::string& input);
         void sendPacket(Protocol::OpCode code, const void* data, uint16_t size);
 
         std::string _ip;
@@ -38,6 +38,8 @@ class Client {
         struct pollfd _fds[2];
         bool _running;
         std::string _pendingUsername;
+        std::string _myName;
+        std::string _myUuid;
 };
 
 #endif

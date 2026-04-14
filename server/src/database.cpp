@@ -195,29 +195,6 @@ bool Database::isUserSubscribed(const std::string& userUuid, const std::string& 
     return false;
 }
 
-std::vector<Team*> Database::getTeamsForUser(const std::string& userUuid) {
-    std::vector<Team*> userTeams;
-    for (const auto& sub : _subscriptions) {
-        if (std::string(sub.userUuid) == userUuid) {
-            Team* team = getTeamByUuid(sub.teamUuid);
-            if (team) userTeams.push_back(team);
-        }
-    }
-    return userTeams;
-}
-
-std::vector<User*> Database::getUsersInTeam(const std::string& teamUuid) {
-    std::vector<User*> teamUsers;
-    
-    for (const auto& sub : _subscriptions) {
-        if (std::string(sub.teamUuid) == teamUuid) {
-            User* user = getUserByUuid(sub.userUuid);
-            if (user) teamUsers.push_back(user);
-        }
-    }
-    return teamUsers;
-}
-
 void Database::createPrivateMessage(const std::string& senderUuid, const std::string& receiverUuid, const std::string& body) {
     PrivateMessage msg;
     std::strncpy(msg.senderUuid, senderUuid.c_str(), Protocol::UUID_LENGTH - 1);

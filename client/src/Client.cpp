@@ -16,7 +16,6 @@ Client::Client(const std::string &ip, int port) : _ip(ip), _port(port), _fd(-1),
 Client::~Client() {
     if (_fd != -1) {
         close(_fd);
-        std::cout << "Socket fermé proprement." << std::endl;
     }
 }
 
@@ -34,17 +33,13 @@ void Client::connectToServer() {
 
     if (connect(_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0)
         throw std::runtime_error("Connexion échouée");
-
-    std::cout << "Connecté au serveur !" << std::endl;
 }
 
 bool Client::handleUserInput() {
     std::string line;
     if (!std::getline(std::cin, line))
         return false;
-
-    parseCommand(line);
-    return true;
+    return parseCommand(line);
 }
 
 bool Client::handleServerMessage() {
@@ -52,7 +47,11 @@ bool Client::handleServerMessage() {
 
     ssize_t headerSize = read(_fd, &header, sizeof(header));
     if (headerSize <= 0) {
-        std::cout << "Déconnecté du serveur." << std::endl;
+        if (!_myUuid.empty() && !_myName.empty()) {
+            client_event_logged_out(_myUuid.c_str(), _myName.c_str());
+        } else {
+            std::cout << "Déconnecté du serveur." << std::endl;
+        }
         return false;
     }
 
@@ -71,14 +70,63 @@ bool Client::handleServerMessage() {
             Protocol::LoginRes* response = reinterpret_cast<Protocol::LoginRes*>(bodyBuffer.data());
             
             if (response->status == 1) {
+                _myUuid = response->userUuid;
+                _myName = _pendingUsername;
                 client_event_logged_in(response->userUuid, _pendingUsername.c_str());
             } else {
                 std::cout << "Erreur: Le serveur a refusé la connexion." << std::endl;
             }
             break;
         }
+        case Protocol::OpCode::USERS_RES: {
+            int nbUsers = header.bodyLength / sizeof(Protocol::UsersRes);
+            Protocol::UsersRes* usersArray = reinterpret_cast<Protocol::UsersRes*>(bodyBuffer.data());
+            for (int i = 0; i < nbUsers; ++i) {
+                client_print_user(
+                    usersArray[i].userUuid,
+                    usersArray[i].userName,
+                    usersArray[i].isLoggedIn
+                );
+            }
+            break;
+        }
+        case Protocol::OpCode::NEW_MSG_EVT: {
+            Protocol::NewMsgEvt* msg = reinterpret_cast<Protocol::NewMsgEvt*>(bodyBuffer.data());
+            client_event_private_message_received(msg->senderUuid, msg->messageBody);
+            break;
+        }
+        case Protocol::OpCode::USER_RES: {
+            Protocol::UserRes* user = reinterpret_cast<Protocol::UserRes*>(bodyBuffer.data());
+            client_print_user(user->userUuid, user->userName, user->isLoggedIn);
+            break;
+        }
+        case Protocol::OpCode::ERROR_RES: {
+            Protocol::ErrorRes* err = reinterpret_cast<Protocol::ErrorRes*>(bodyBuffer.data());
+            switch (err->errorType) {
+                case Protocol::ErrorType::UNKNOWN_USER:
+                    client_error_unknown_user(err->unknownUuid);
+                    break;
+                case Protocol::ErrorType::UNAUTHORIZED:
+                    client_error_unauthorized();
+                    break;
+                case Protocol::ErrorType::ALREADY_EXIST:
+                    client_error_already_exist();
+                    break;
+                case Protocol::ErrorType::UNKNOWN_TEAM:
+                    client_error_unknown_team(err->unknownUuid);
+                    break;
+                case Protocol::ErrorType::UNKNOWN_CHANNEL:
+                    client_error_unknown_channel(err->unknownUuid);
+                    break;
+                case Protocol::ErrorType::UNKNOWN_THREAD:
+                    client_error_unknown_thread(err->unknownUuid);
+                    break;
+                default:
+                    break;
+            }
+            break;
+        }
         default:
-            std::cout << "[DEBUG] Paquet reçu avec un OpCode inconnu." << std::endl;
             break;
     }
 
