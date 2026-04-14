@@ -21,7 +21,7 @@ void signalHandler(int signum) {
 
 int main(int argc, char **argv) {
     if (argc != 2) {
-        std::cerr << "USAGE: ./myteams_server port\n";
+        std::cout << "USAGE: ./myteams_server port\n";
         return 84;
     }
     std::signal(SIGINT, signalHandler);
@@ -30,9 +30,8 @@ int main(int argc, char **argv) {
         int port = std::stoi(argv[1]);
         g_server = new Server(port); 
         g_server->run();
-        
     } catch (const std::exception& e) {
-        std::cerr << "Erreur fatale: " << e.what() << std::endl;
+        std::cout << "Erreur fatale: " << e.what() << std::endl;
         delete g_server;
         return 84;
     }

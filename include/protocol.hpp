@@ -21,6 +21,8 @@ namespace Protocol {
         LOGOUT_REQ = 0x03,
         SEND_MSG_REQ = 0x04,
         NEW_MSG_EVT = 0x05,
+        CREATE_THREAD_REQ = 0x06,
+        THREAD_CREATED_EVT = 0x07,
         ERROR_RES = 0xFF
     };
     #pragma pack(push, 1)
@@ -62,6 +64,54 @@ namespace Protocol {
             
             std::memset(messageBody, 0, MAX_BODY_LENGTH);
             std::strncpy(messageBody, body.c_str(), MAX_BODY_LENGTH - 1);
+        }
+    };
+
+    struct NewMsgEvt {
+        char senderUuid[UUID_LENGTH];
+        char messageBody[MAX_BODY_LENGTH];
+
+        NewMsgEvt(const std::string& sender = "", const std::string& body = "") {
+            std::memset(senderUuid, 0, UUID_LENGTH);
+            std::strncpy(senderUuid, sender.c_str(), UUID_LENGTH - 1);
+            
+            std::memset(messageBody, 0, MAX_BODY_LENGTH);
+            std::strncpy(messageBody, body.c_str(), MAX_BODY_LENGTH - 1);
+        }
+    };
+
+    struct CreateThreadReq {
+        char teamUuid[UUID_LENGTH];
+        char channelUuid[UUID_LENGTH];
+        char threadTitle[MAX_NAME_LENGTH];
+        char threadBody[MAX_BODY_LENGTH];
+    };
+
+    struct ThreadCreatedEvt {
+        char threadUuid[UUID_LENGTH];
+        char userUuid[UUID_LENGTH];
+        time_t timestamp;
+        char threadTitle[MAX_NAME_LENGTH];
+        char threadBody[MAX_BODY_LENGTH];
+    };
+
+    enum class ErrorType : uint8_t {
+        UNKNOWN_TEAM,
+        UNKNOWN_CHANNEL,
+        UNKNOWN_THREAD,
+        UNKNOWN_USER,
+        UNAUTHORIZED,
+        ALREADY_EXIST
+    };
+
+    struct ErrorRes {
+        ErrorType errorType;
+        char unknownUuid[UUID_LENGTH];
+
+        ErrorRes(ErrorType type = ErrorType::UNAUTHORIZED, const std::string& uuid = "") {
+            errorType = type;
+            std::memset(unknownUuid, 0, UUID_LENGTH);
+            std::strncpy(unknownUuid, uuid.c_str(), UUID_LENGTH - 1);
         }
     };
 

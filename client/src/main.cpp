@@ -9,7 +9,7 @@
 
 int main(int argc, char **argv) {
     if (argc != 3) {
-        std::cerr << "USAGE: ./myteams_cli ip port\n";
+        std::cout << "USAGE: ./myteams_cli ip port\n";
         return 84;
     }
     

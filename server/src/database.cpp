@@ -5,11 +5,11 @@
 ** database.cpp
 */
 
-
 #include "database.hpp"
 #include <fstream>
 #include <iostream>
 #include <uuid/uuid.h>
+#include <algorithm>
 
 Database::Database() {
     loadFromFile();
@@ -23,34 +23,54 @@ Database::~Database() {
 void Database::saveToFile() const {
     std::ofstream file(_saveFileName, std::ios::binary);
     if (!file.is_open()) {
-        std::cerr << "[DATABASE] Erreur: Impossible d'ouvrir le fichier de sauvegarde." << std::endl;
+        std::cout << "[DATABASE] Erreur: Impossible d'ouvrir le fichier de sauvegarde." << std::endl;
         return;
     }
-    size_t userCount = _users.size();
-    file.write(reinterpret_cast<const char*>(&userCount), sizeof(userCount));
-    if (userCount > 0) {
-        file.write(reinterpret_cast<const char*>(_users.data()), userCount * sizeof(User));
-    }
     
+    auto saveVector = [&file](const auto& vec) {
+        size_t count = vec.size();
+        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+        if (count > 0)
+            file.write(reinterpret_cast<const char*>(vec.data()), count * sizeof(vec[0]));
+    };
+    
+    saveVector(_users);
+    saveVector(_teams);
+    saveVector(_subscriptions);
+    saveVector(_channels);
+    saveVector(_threads);
+    saveVector(_replies);
+    saveVector(_privateMessages);
+
     file.close();
-    std::cout << "[DATABASE] " << userCount << " utilisateurs sauvegardés." << std::endl;
 }
 
 void Database::loadFromFile() {
     std::ifstream file(_saveFileName, std::ios::binary);
     if (!file.is_open()) {
-        std::cout << "[DATABASE] Aucun fichier de sauvegarde trouvé. Démarrage à vide." << std::endl;
         return;
     }
-
-    size_t userCount = 0;
-    if (file.read(reinterpret_cast<char*>(&userCount), sizeof(userCount))) {
-        _users.resize(userCount);
-        if (userCount > 0) {
-            file.read(reinterpret_cast<char*>(_users.data()), userCount * sizeof(User));
+    
+    auto loadVector = [&file](auto& vec) {
+        size_t count = 0;
+        if (file.read(reinterpret_cast<char*>(&count), sizeof(count))) {
+            vec.resize(count);
+            if (count > 0)
+                file.read(reinterpret_cast<char*>(vec.data()), count * sizeof(vec[0]));
         }
-        std::cout << "[DATABASE] " << userCount << " utilisateurs chargés." << std::endl;
-    }
+    };
+    
+    loadVector(_users);
+    for (const auto& user : _users)
+        server_event_user_loaded(user.uuid, user.name);
+        
+    loadVector(_teams);
+    loadVector(_subscriptions);
+    loadVector(_channels);
+    loadVector(_threads);
+    loadVector(_replies);
+    loadVector(_privateMessages);
+
     file.close();
 }
 
@@ -59,6 +79,14 @@ User* Database::getUserByName(const std::string& name) {
         if (std::string(user.name) == name) {
             return &user;
         }
+    }
+    return nullptr;
+}
+
+User* Database::getUserByUuid(const std::string& uuid) {
+    for (auto& user : _users) {
+        if (std::string(user.uuid) == uuid)
+            return &user;
     }
     return nullptr;
 }
@@ -76,4 +104,126 @@ void Database::logoutAllUsers() {
     for (auto& user : _users) {
         user.isLoggedIn = false;
     }
+}
+
+Team* Database::createTeam(const std::string& name, const std::string& description) {
+    Team newTeam;
+    uuid_t binuuid;
+    char uuidStr[37];
+    uuid_generate_random(binuuid);
+    uuid_unparse_lower(binuuid, uuidStr);
+
+    std::strncpy(newTeam.uuid, uuidStr, Protocol::UUID_LENGTH - 1);
+    std::strncpy(newTeam.name, name.c_str(), Protocol::MAX_NAME_LENGTH - 1);
+    std::strncpy(newTeam.description, description.c_str(), Protocol::MAX_DESCRIPTION_LENGTH - 1);
+
+    _teams.push_back(newTeam);
+    return &_teams.back();
+}
+
+Team* Database::getTeamByUuid(const std::string& uuid) {
+    for (auto& team : _teams) {
+        if (std::string(team.uuid) == uuid)
+            return &team;
+    }
+    return nullptr;
+}
+
+Channel* Database::createChannel(const std::string& teamUuid, const std::string& name, const std::string& description) {
+    Channel newChannel;
+    
+    uuid_t binuuid;
+    char uuidStr[37];
+    uuid_generate_random(binuuid);
+    uuid_unparse_lower(binuuid, uuidStr);
+
+    std::strncpy(newChannel.uuid, uuidStr, Protocol::UUID_LENGTH - 1);
+    std::strncpy(newChannel.teamUuid, teamUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(newChannel.name, name.c_str(), Protocol::MAX_NAME_LENGTH - 1);
+    std::strncpy(newChannel.description, description.c_str(), Protocol::MAX_DESCRIPTION_LENGTH - 1);
+
+    _channels.push_back(newChannel);
+    return &_channels.back();
+}
+
+Thread* Database::createThread(const std::string& channelUuid, const std::string& authorUuid, const std::string& title, const std::string& body) {
+    Thread newThread;
+
+    uuid_t binuuid;
+    char uuidStr[37];
+    uuid_generate_random(binuuid);
+    uuid_unparse_lower(binuuid, uuidStr);
+
+    std::strncpy(newThread.uuid, uuidStr, Protocol::UUID_LENGTH - 1);
+    std::strncpy(newThread.channelUuid, channelUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(newThread.authorUuid, authorUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(newThread.title, title.c_str(), Protocol::MAX_NAME_LENGTH - 1);
+    std::strncpy(newThread.body, body.c_str(), Protocol::MAX_BODY_LENGTH - 1);
+    newThread.timestamp = std::time(nullptr);
+    _threads.push_back(newThread);
+    return &_threads.back();
+}
+
+bool Database::subscribeUserToTeam(const std::string& userUuid, const std::string& teamUuid) {
+    if (isUserSubscribed(userUuid, teamUuid))
+        return false;
+    Subscription sub;
+    std::strncpy(sub.userUuid, userUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(sub.teamUuid, teamUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    _subscriptions.push_back(sub);
+    return true;
+}
+
+bool Database::unsubscribeUserFromTeam(const std::string& userUuid, const std::string& teamUuid) {
+    auto it = std::remove_if(_subscriptions.begin(), _subscriptions.end(), 
+        [&](const Subscription& sub) {
+            return std::string(sub.userUuid) == userUuid && std::string(sub.teamUuid) == teamUuid;
+        });
+    if (it != _subscriptions.end()) {
+        _subscriptions.erase(it, _subscriptions.end());
+        return true;
+    }
+    return false;
+}
+
+bool Database::isUserSubscribed(const std::string& userUuid, const std::string& teamUuid) const {
+    for (const auto& sub : _subscriptions) {
+        if (std::string(sub.userUuid) == userUuid && std::string(sub.teamUuid) == teamUuid) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::vector<Team*> Database::getTeamsForUser(const std::string& userUuid) {
+    std::vector<Team*> userTeams;
+    for (const auto& sub : _subscriptions) {
+        if (std::string(sub.userUuid) == userUuid) {
+            Team* team = getTeamByUuid(sub.teamUuid);
+            if (team) userTeams.push_back(team);
+        }
+    }
+    return userTeams;
+}
+
+std::vector<User*> Database::getUsersInTeam(const std::string& teamUuid) {
+    std::vector<User*> teamUsers;
+    
+    for (const auto& sub : _subscriptions) {
+        if (std::string(sub.teamUuid) == teamUuid) {
+            User* user = getUserByUuid(sub.userUuid);
+            if (user) teamUsers.push_back(user);
+        }
+    }
+    return teamUsers;
+}
+
+void Database::createPrivateMessage(const std::string& senderUuid, const std::string& receiverUuid, const std::string& body) {
+    PrivateMessage msg;
+    std::strncpy(msg.senderUuid, senderUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(msg.receiverUuid, receiverUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(msg.body, body.c_str(), Protocol::MAX_BODY_LENGTH - 1);
+    msg.timestamp = std::time(nullptr);
+
+    _privateMessages.push_back(msg);
 }

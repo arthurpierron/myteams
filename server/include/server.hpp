@@ -8,11 +8,13 @@
 #include <vector>
 #include <string>
 #include <poll.h>
+#include <map>
 #include <netinet/in.h>
 #include "protocol.hpp"
 #include "database.hpp"
 
 extern "C" {
+    #include "logging_server.h"
 }
 
 class Server {
@@ -26,9 +28,12 @@ private:
     int _port;
     int _serverSocket;
     std::vector<pollfd> _pollFds;
-
     Database _db;
+    std::map<int, std::string> _clientSessions;
+    using CommandHandler = void (Server::*)(int, const Protocol::PacketHeader&);
+    std::map<Protocol::OpCode, CommandHandler> _commandHandlers;
 
+    void initCommandHandlers();
     void setupSocket();
     void handleNewConnection();
     void handleClientMessage(size_t index);
@@ -37,4 +42,7 @@ private:
     void handleSendMsgRequest(int clientFd, const Protocol::PacketHeader& header);
     void handleLogoutRequest(int clientFd, const Protocol::PacketHeader& header);
     void handleUnknownCommand(int clientFd, const Protocol::PacketHeader& header);
+    void broadcastToAll(const Protocol::PacketHeader& header, const void* payload);
+    void handleCreateThreadReq(int clientFd, const Protocol::PacketHeader& header);
+    void disconnectClient(int clientFd);
 };
