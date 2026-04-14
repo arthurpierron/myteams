@@ -1,31 +1,33 @@
 ## EPITECH PROJECT, 2026
 ## My Teams
 ## File description:
-## Makefile
+## Makefile for C++
 ##
 
-CC			=	gcc
-CFLAGS		=	-W -Wall -Wextra -I./include -I./libs/myteams
+CXX			=	g++
+CXXFLAGS	=	-W -Wall -Wextra -std=c++20 -I./include -I./server/include -I./libs/myteams
 
 LDFLAGS		=	-L./libs/myteams -lmyteams -luuid
 
-SRCS_SERV	=	server/main.c \
+SRCS_SERV	=	server/src/main.cpp \
+				server/src/server.cpp \
+				server/src/database.cpp \
 
-OBJ_SERV	=	$(SRCS_SERV:.c=.o)
+OBJ_SERV	=	$(SRCS_SERV:.cpp=.o)
 NAME_SERV	=	myteams_server
 
-SRCS_CLI	=	client/main.c \
+SRCS_CLI	=	client/src/main.cpp
 
-OBJ_CLI		=	$(SRCS_CLI:.c=.o)
+OBJ_CLI		=	$(SRCS_CLI:.cpp=.o)
 NAME_CLI	=	myteams_cli
 
 all: server cli
 
 server: $(OBJ_SERV)
-	$(CC) -o $(NAME_SERV) $(OBJ_SERV) $(LDFLAGS)
+	$(CXX) -o $(NAME_SERV) $(OBJ_SERV) $(LDFLAGS)
 
 cli: $(OBJ_CLI)
-	$(CC) -o $(NAME_CLI) $(OBJ_CLI) $(LDFLAGS)
+	$(CXX) -o $(NAME_CLI) $(OBJ_CLI) $(LDFLAGS)
 
 clean:
 	rm -f $(OBJ_SERV) $(OBJ_CLI)
