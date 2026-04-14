@@ -23,7 +23,25 @@ namespace Protocol {
         NEW_MSG_EVT = 0x05,
         CREATE_THREAD_REQ = 0x06,
         THREAD_CREATED_EVT = 0x07,
-        ERROR_RES = 0xFF
+        SUBSCRIBE_REQ = 0x08,
+        SUBSCRIBE_RES = 0x09,
+        CREATE_TEAM_REQ = 0x0C,
+        TEAM_CREATED_EVT = 0x0D,
+        CREATE_CHANNEL_REQ = 0x0E,
+        CHANNEL_CREATED_EVT = 0x0F,
+        UNSUBSCRIBE_REQ = 0x10,
+        UNSUBSCRIBE_RES = 0x11,
+        CREATE_REPLY_REQ = 0x12,
+        REPLY_CREATED_EVT = 0x13,
+        USERS_REQ = 0x0A,
+        USERS_RES = 0x0B,
+        USER_REQ = 0x14,
+        USER_RES = 0x15,
+        SUBSCRIBED_REQ = 0x16,
+        SUBSCRIBED_TEAMS_RES = 0x17,
+        MESSAGES_REQ = 0x18,
+        MESSAGES_RES = 0x19,
+        ERROR_RES = 0xFF,
     };
     #pragma pack(push, 1)
 
@@ -93,6 +111,142 @@ namespace Protocol {
         time_t timestamp;
         char threadTitle[MAX_NAME_LENGTH];
         char threadBody[MAX_BODY_LENGTH];
+    };
+
+    struct SubscribeReq {
+        char teamUuid[UUID_LENGTH];
+    };
+
+    struct SubscribeRes {
+        char userUuid[UUID_LENGTH];
+        char teamUuid[UUID_LENGTH];
+
+        SubscribeRes(const std::string& uUuid = "", const std::string& tUuid = "") {
+            std::memset(userUuid, 0, UUID_LENGTH);
+            std::strncpy(userUuid, uUuid.c_str(), UUID_LENGTH - 1);
+            
+            std::memset(teamUuid, 0, UUID_LENGTH);
+            std::strncpy(teamUuid, tUuid.c_str(), UUID_LENGTH - 1);
+        }
+    };
+
+    struct UnsubscribeReq { char teamUuid[UUID_LENGTH]; };
+    struct UnsubscribeRes { 
+        char userUuid[UUID_LENGTH]; 
+        char teamUuid[UUID_LENGTH]; 
+    };
+
+    struct CreateTeamReq {
+        char teamName[MAX_NAME_LENGTH];
+        char teamDesc[MAX_DESCRIPTION_LENGTH];
+    };
+    struct TeamCreatedEvt {
+        char teamUuid[UUID_LENGTH];
+        char teamName[MAX_NAME_LENGTH];
+        char teamDesc[MAX_DESCRIPTION_LENGTH];
+    };
+
+    struct CreateChannelReq {
+        char teamUuid[UUID_LENGTH];
+        char channelName[MAX_NAME_LENGTH];
+        char channelDesc[MAX_DESCRIPTION_LENGTH];
+    };
+    struct ChannelCreatedEvt {
+        char channelUuid[UUID_LENGTH];
+        char channelName[MAX_NAME_LENGTH];
+        char channelDesc[MAX_DESCRIPTION_LENGTH];
+    };
+
+    struct CreateReplyReq {
+        char teamUuid[UUID_LENGTH];
+        char threadUuid[UUID_LENGTH];
+        char replyBody[MAX_BODY_LENGTH];
+    };
+
+    struct ReplyCreatedEvt {
+        char teamUuid[UUID_LENGTH];
+        char threadUuid[UUID_LENGTH];
+        char userUuid[UUID_LENGTH];
+        char replyBody[MAX_BODY_LENGTH];
+    };
+
+    struct UsersReq {};
+
+    struct UsersRes {
+        char userUuid[UUID_LENGTH];
+        char userName[MAX_NAME_LENGTH];
+        uint8_t isLoggedIn;
+
+        UsersRes(const std::string& uuid = "", const std::string& name = "", uint8_t status = 0) {
+            std::memset(userUuid, 0, UUID_LENGTH);
+            std::strncpy(userUuid, uuid.c_str(), UUID_LENGTH - 1);
+            
+            std::memset(userName, 0, MAX_NAME_LENGTH);
+            std::strncpy(userName, name.c_str(), MAX_NAME_LENGTH - 1);
+            
+            isLoggedIn = status;
+        }
+    };
+
+    struct UserReq {
+        char userUuid[UUID_LENGTH];
+    };
+
+    struct UserRes {
+        char userUuid[UUID_LENGTH];
+        char userName[MAX_NAME_LENGTH];
+        uint8_t isLoggedIn;
+
+        UserRes(const std::string& uuid = "", const std::string& name = "", uint8_t status = 0) {
+            std::memset(userUuid, 0, UUID_LENGTH);
+            std::strncpy(userUuid, uuid.c_str(), UUID_LENGTH - 1);
+            
+            std::memset(userName, 0, MAX_NAME_LENGTH);
+            std::strncpy(userName, name.c_str(), MAX_NAME_LENGTH - 1);
+            
+            isLoggedIn = status;
+        }
+    };
+
+    struct SubscribedReq {
+        char teamUuid[UUID_LENGTH];
+    };
+
+    struct SubscribedTeamsRes {
+        char teamUuid[UUID_LENGTH];
+        char teamName[MAX_NAME_LENGTH];
+        char teamDescription[MAX_DESCRIPTION_LENGTH];
+
+        SubscribedTeamsRes(const std::string& uuid = "", const std::string& name = "", const std::string& desc = "") {
+            std::memset(teamUuid, 0, UUID_LENGTH);
+            std::strncpy(teamUuid, uuid.c_str(), UUID_LENGTH - 1);
+            
+            std::memset(teamName, 0, MAX_NAME_LENGTH);
+            std::strncpy(teamName, name.c_str(), MAX_NAME_LENGTH - 1);
+
+            std::memset(teamDescription, 0, MAX_DESCRIPTION_LENGTH);
+            std::strncpy(teamDescription, desc.c_str(), MAX_DESCRIPTION_LENGTH - 1);
+        }
+    };
+
+    struct MessagesReq {
+        char targetUuid[UUID_LENGTH];
+    };
+
+    struct MessagesRes {
+        char senderUuid[UUID_LENGTH];
+        time_t timestamp;
+        char messageBody[MAX_BODY_LENGTH];
+
+        MessagesRes(const std::string& sender = "", time_t time = 0, const std::string& body = "") {
+            std::memset(senderUuid, 0, UUID_LENGTH);
+            std::strncpy(senderUuid, sender.c_str(), UUID_LENGTH - 1);
+            
+            timestamp = time;
+            
+            std::memset(messageBody, 0, MAX_BODY_LENGTH);
+            std::strncpy(messageBody, body.c_str(), MAX_BODY_LENGTH - 1);
+        }
     };
 
     enum class ErrorType : uint8_t {

@@ -44,5 +44,14 @@ private:
     void handleUnknownCommand(int clientFd, const Protocol::PacketHeader& header);
     void broadcastToAll(const Protocol::PacketHeader& header, const void* payload);
     void handleCreateThreadReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleSubscribeReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleUnsubscribeReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleCreateTeamReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleCreateChannelReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleCreateReplyReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleUsersReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleUserReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleSubscribedReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleMessagesReq(int clientFd, const Protocol::PacketHeader& header);
     void disconnectClient(int clientFd);
 };

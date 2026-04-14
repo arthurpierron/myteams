@@ -73,6 +73,15 @@ void Server::initCommandHandlers() {
     _commandHandlers[Protocol::OpCode::SEND_MSG_REQ] = &Server::handleSendMsgRequest;
     _commandHandlers[Protocol::OpCode::LOGOUT_REQ] = &Server::handleLogoutRequest;
     _commandHandlers[Protocol::OpCode::CREATE_THREAD_REQ] = &Server::handleCreateThreadReq;
+    _commandHandlers[Protocol::OpCode::SUBSCRIBE_REQ] = &Server::handleSubscribeReq;
+    _commandHandlers[Protocol::OpCode::UNSUBSCRIBE_REQ] = &Server::handleUnsubscribeReq;
+    _commandHandlers[Protocol::OpCode::CREATE_TEAM_REQ] = &Server::handleCreateTeamReq;
+    _commandHandlers[Protocol::OpCode::CREATE_CHANNEL_REQ] = &Server::handleCreateChannelReq;
+    _commandHandlers[Protocol::OpCode::CREATE_REPLY_REQ] = &Server::handleCreateReplyReq;
+    _commandHandlers[Protocol::OpCode::USERS_REQ] = &Server::handleUsersReq;
+    _commandHandlers[Protocol::OpCode::USER_REQ] = &Server::handleUserReq;
+    _commandHandlers[Protocol::OpCode::SUBSCRIBED_REQ] = &Server::handleSubscribedReq;
+    _commandHandlers[Protocol::OpCode::MESSAGES_REQ] = &Server::handleMessagesReq;
 }
 
 void Server::handleClientMessage(size_t index) {
@@ -235,4 +244,241 @@ void Server::handleCreateThreadReq(int clientFd, const Protocol::PacketHeader& h
 
     Protocol::PacketHeader evtHeader(Protocol::OpCode::THREAD_CREATED_EVT, sizeof(evtPayload));
     broadcastToAll(evtHeader, &evtPayload);
+}
+
+void Server::handleSubscribeReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::SubscribeReq req;
+    read(clientFd, &req, header.bodyLength);
+    if (_clientSessions.find(clientFd) == _clientSessions.end()) return;
+    std::string userUuid = _clientSessions[clientFd];
+    std::string targetTeam(req.teamUuid);
+    if (_db.getTeamByUuid(targetTeam) == nullptr) {
+        Protocol::ErrorRes errorPayload(Protocol::ErrorType::UNKNOWN_TEAM, targetTeam);
+        Protocol::PacketHeader errorHeader(Protocol::OpCode::ERROR_RES, sizeof(errorPayload));
+        write(clientFd, &errorHeader, sizeof(errorHeader));
+        write(clientFd, &errorPayload, sizeof(errorPayload));
+        return;
+    }
+    if (_db.subscribeUserToTeam(userUuid, targetTeam)) {
+        server_event_user_subscribed(targetTeam.c_str(), userUuid.c_str());
+        Protocol::SubscribeRes resPayload(userUuid, targetTeam);
+        Protocol::PacketHeader resHeader(Protocol::OpCode::SUBSCRIBE_RES, sizeof(resPayload));
+        
+        write(clientFd, &resHeader, sizeof(resHeader));
+        write(clientFd, &resPayload, sizeof(resPayload));
+    }
+}
+
+void Server::handleUnsubscribeReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::UnsubscribeReq req;
+    read(clientFd, &req, header.bodyLength);
+
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+    std::string userUuid = _clientSessions[clientFd];
+    std::string targetTeam(req.teamUuid);
+    if (_db.getTeamByUuid(targetTeam) == nullptr) {
+        Protocol::ErrorRes errorPayload(Protocol::ErrorType::UNKNOWN_TEAM, targetTeam);
+        Protocol::PacketHeader errorHeader(Protocol::OpCode::ERROR_RES, sizeof(errorPayload));
+        write(clientFd, &errorHeader, sizeof(errorHeader));
+        write(clientFd, &errorPayload, sizeof(errorPayload));
+        return;
+    }
+    if (_db.unsubscribeUserFromTeam(userUuid, targetTeam)) {
+        server_event_user_unsubscribed(targetTeam.c_str(), userUuid.c_str());
+        Protocol::UnsubscribeRes resPayload;
+        std::strncpy(resPayload.userUuid, userUuid.c_str(), Protocol::UUID_LENGTH - 1);
+        std::strncpy(resPayload.teamUuid, targetTeam.c_str(), Protocol::UUID_LENGTH - 1);
+        Protocol::PacketHeader resHeader(Protocol::OpCode::UNSUBSCRIBE_RES, sizeof(resPayload));
+        write(clientFd, &resHeader, sizeof(resHeader));
+        write(clientFd, &resPayload, sizeof(resPayload));
+    }
+}
+
+void Server::handleCreateTeamReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::CreateTeamReq req;
+    read(clientFd, &req, header.bodyLength);
+
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+    std::string userUuid = _clientSessions[clientFd];
+    Team* newTeam = _db.createTeam(req.teamName, req.teamDesc);
+    if (!newTeam)
+        return;
+    server_event_team_created(newTeam->uuid, newTeam->name, userUuid.c_str());
+    Protocol::TeamCreatedEvt evtPayload;
+    std::strncpy(evtPayload.teamUuid, newTeam->uuid, Protocol::UUID_LENGTH - 1);
+    std::strncpy(evtPayload.teamName, newTeam->name, Protocol::MAX_NAME_LENGTH - 1);
+    std::strncpy(evtPayload.teamDesc, newTeam->description, Protocol::MAX_DESCRIPTION_LENGTH - 1);
+    Protocol::PacketHeader evtHeader(Protocol::OpCode::TEAM_CREATED_EVT, sizeof(evtPayload));
+    broadcastToAll(evtHeader, &evtPayload);
+}
+
+void Server::handleCreateChannelReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::CreateChannelReq req;
+    read(clientFd, &req, header.bodyLength);
+
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+    std::string userUuid = _clientSessions[clientFd];
+    std::string targetTeam(req.teamUuid);
+
+    if (_db.getTeamByUuid(targetTeam) == nullptr) {
+        Protocol::ErrorRes errorPayload(Protocol::ErrorType::UNKNOWN_TEAM, targetTeam);
+        Protocol::PacketHeader errorHeader(Protocol::OpCode::ERROR_RES, sizeof(errorPayload));
+        write(clientFd, &errorHeader, sizeof(errorHeader));
+        write(clientFd, &errorPayload, sizeof(errorPayload));
+        return;
+    }
+    if (!_db.isUserSubscribed(userUuid, targetTeam)) {
+        Protocol::ErrorRes errorPayload(Protocol::ErrorType::UNAUTHORIZED, userUuid);
+        Protocol::PacketHeader errorHeader(Protocol::OpCode::ERROR_RES, sizeof(errorPayload));
+        write(clientFd, &errorHeader, sizeof(errorHeader));
+        write(clientFd, &errorPayload, sizeof(errorPayload));
+        return;
+    }
+
+    Channel* newChannel = _db.createChannel(targetTeam, req.channelName, req.channelDesc);
+    if (!newChannel)
+        return;
+    server_event_channel_created(targetTeam.c_str(), newChannel->uuid, newChannel->name);
+    Protocol::ChannelCreatedEvt evtPayload;
+    std::strncpy(evtPayload.channelUuid, newChannel->uuid, Protocol::UUID_LENGTH - 1);
+    std::strncpy(evtPayload.channelName, newChannel->name, Protocol::MAX_NAME_LENGTH - 1);
+    std::strncpy(evtPayload.channelDesc, newChannel->description, Protocol::MAX_DESCRIPTION_LENGTH - 1);
+
+    Protocol::PacketHeader evtHeader(Protocol::OpCode::CHANNEL_CREATED_EVT, sizeof(evtPayload));
+    broadcastToAll(evtHeader, &evtPayload);
+}
+
+void Server::handleCreateReplyReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::CreateReplyReq req;
+    read(clientFd, &req, header.bodyLength);
+
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+    std::string userUuid = _clientSessions[clientFd];
+    std::string targetTeam(req.teamUuid);
+    std::string targetThread(req.threadUuid);
+    if (_db.getThreadByUuid(targetThread) == nullptr) {
+        Protocol::ErrorRes errorPayload(Protocol::ErrorType::UNKNOWN_THREAD, targetThread);
+        Protocol::PacketHeader errorHeader(Protocol::OpCode::ERROR_RES, sizeof(errorPayload));
+        write(clientFd, &errorHeader, sizeof(errorHeader));
+        write(clientFd, &errorPayload, sizeof(errorPayload));
+        return;
+    }
+    if (!_db.isUserSubscribed(userUuid, targetTeam)) {
+        Protocol::ErrorRes errorPayload(Protocol::ErrorType::UNAUTHORIZED, userUuid);
+        Protocol::PacketHeader errorHeader(Protocol::OpCode::ERROR_RES, sizeof(errorPayload));
+        write(clientFd, &errorHeader, sizeof(errorHeader));
+        write(clientFd, &errorPayload, sizeof(errorPayload));
+        return;
+    }
+    Reply* newReply = _db.createReply(targetThread, userUuid, req.replyBody);
+    if (!newReply)
+        return;
+    server_event_reply_created(targetThread.c_str(), userUuid.c_str(), newReply->body);
+    Protocol::ReplyCreatedEvt evtPayload;
+    std::strncpy(evtPayload.teamUuid, targetTeam.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(evtPayload.threadUuid, targetThread.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(evtPayload.userUuid, userUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(evtPayload.replyBody, newReply->body, Protocol::MAX_BODY_LENGTH - 1);
+
+    Protocol::PacketHeader evtHeader(Protocol::OpCode::REPLY_CREATED_EVT, sizeof(evtPayload));
+    broadcastToAll(evtHeader, &evtPayload);
+}
+
+void Server::handleUsersReq(int clientFd, const Protocol::PacketHeader& header) {
+    (void)header;
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+    const std::vector<User>& allUsers = _db.getUsers();
+    for (const auto& user : allUsers) {
+        Protocol::UsersRes resPayload(user.uuid, user.name, user.isLoggedIn ? 1 : 0);
+        Protocol::PacketHeader resHeader(Protocol::OpCode::USERS_RES, sizeof(resPayload));
+        write(clientFd, &resHeader, sizeof(resHeader));
+        write(clientFd, &resPayload, sizeof(resPayload));
+    }
+}
+
+void Server::handleUserReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::UserReq req;
+    read(clientFd, &req, header.bodyLength);
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+
+    std::string targetUuid(req.userUuid);
+    User* targetUser = _db.getUserByUuid(targetUuid);
+    if (targetUser == nullptr) {
+        Protocol::ErrorRes errorPayload(Protocol::ErrorType::UNKNOWN_USER, targetUuid);
+        Protocol::PacketHeader errorHeader(Protocol::OpCode::ERROR_RES, sizeof(errorPayload));
+        
+        write(clientFd, &errorHeader, sizeof(errorHeader));
+        write(clientFd, &errorPayload, sizeof(errorPayload));
+        return;
+    }
+    Protocol::UserRes resPayload(targetUser->uuid, targetUser->name, targetUser->isLoggedIn ? 1 : 0);
+    Protocol::PacketHeader resHeader(Protocol::OpCode::USER_RES, sizeof(resPayload));
+    write(clientFd, &resHeader, sizeof(resHeader));
+    write(clientFd, &resPayload, sizeof(resPayload));
+}
+
+void Server::handleSubscribedReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::SubscribedReq req;
+    read(clientFd, &req, header.bodyLength);
+
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+    std::string userUuid = _clientSessions[clientFd];
+    std::string targetTeam(req.teamUuid);
+    if (targetTeam.empty()) {
+        std::vector<Team*> myTeams = _db.getTeamsForUser(userUuid);
+        
+        for (const Team* team : myTeams) {
+            Protocol::SubscribedTeamsRes resPayload(team->uuid, team->name, team->description);
+            Protocol::PacketHeader resHeader(Protocol::OpCode::SUBSCRIBED_TEAMS_RES, sizeof(resPayload));
+            
+            write(clientFd, &resHeader, sizeof(resHeader));
+            write(clientFd, &resPayload, sizeof(resPayload));
+        }
+        return;
+    }
+    if (_db.getTeamByUuid(targetTeam) == nullptr) {
+        Protocol::ErrorRes errorPayload(Protocol::ErrorType::UNKNOWN_TEAM, targetTeam);
+        Protocol::PacketHeader errorHeader(Protocol::OpCode::ERROR_RES, sizeof(errorPayload));
+        write(clientFd, &errorHeader, sizeof(errorHeader));
+        write(clientFd, &errorPayload, sizeof(errorPayload));
+        return;
+    }
+    std::vector<User*> teamUsers = _db.getUsersInTeam(targetTeam);
+    for (const User* user : teamUsers) {
+        Protocol::UsersRes resPayload(user->uuid, user->name, user->isLoggedIn ? 1 : 0);
+        Protocol::PacketHeader resHeader(Protocol::OpCode::USERS_RES, sizeof(resPayload));
+        write(clientFd, &resHeader, sizeof(resHeader));
+        write(clientFd, &resPayload, sizeof(resPayload));
+    }
+}
+
+void Server::handleMessagesReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::MessagesReq req;
+    read(clientFd, &req, header.bodyLength);
+
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+    std::string userUuid = _clientSessions[clientFd];
+    std::string targetUuid(req.targetUuid);
+    if (_db.getUserByUuid(targetUuid) == nullptr) {
+        Protocol::ErrorRes errorPayload(Protocol::ErrorType::UNKNOWN_USER, targetUuid);
+        Protocol::PacketHeader errorHeader(Protocol::OpCode::ERROR_RES, sizeof(errorPayload));
+        write(clientFd, &errorHeader, sizeof(errorHeader));
+        write(clientFd, &errorPayload, sizeof(errorPayload));
+        return;
+    }
+    std::vector<PrivateMessage> history = _db.getPrivateMessagesBetween(userUuid, targetUuid);
+    for (const auto& msg : history) {
+        Protocol::MessagesRes resPayload(msg.senderUuid, msg.timestamp, msg.body);
+        Protocol::PacketHeader resHeader(Protocol::OpCode::MESSAGES_RES, sizeof(resPayload));
+        write(clientFd, &resHeader, sizeof(resHeader));
+        write(clientFd, &resPayload, sizeof(resPayload));
+    }
 }

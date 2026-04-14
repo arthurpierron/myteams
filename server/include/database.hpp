@@ -37,10 +37,12 @@ public:
     bool isUserSubscribed(const std::string& userUuid, const std::string& teamUuid) const;
     std::vector<Team*> getTeamsForUser(const std::string& userUuid);
     std::vector<User*> getUsersInTeam(const std::string& teamUuid);
-
+    Thread* getThreadByUuid(const std::string& uuid);
+    Reply* createReply(const std::string& threadUuid, const std::string& authorUuid, const std::string& body);
     void createPrivateMessage(const std::string& senderUuid, const std::string& receiverUuid, const std::string& body);
-    
+    std::vector<PrivateMessage> getPrivateMessagesBetween(const std::string& user1, const std::string& user2);
     void logoutAllUsers();
+    const std::vector<User>& getUsers() const;
 
 private:
     const std::string _saveFileName = "myteams.save";

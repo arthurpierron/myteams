@@ -227,3 +227,66 @@ void Database::createPrivateMessage(const std::string& senderUuid, const std::st
 
     _privateMessages.push_back(msg);
 }
+
+Thread* Database::getThreadByUuid(const std::string& uuid) {
+    for (auto& thread : _threads) {
+        if (std::string(thread.uuid) == uuid) return &thread;
+    }
+    return nullptr;
+}
+
+Reply* Database::createReply(const std::string& threadUuid, const std::string& authorUuid, const std::string& body) {
+    Reply newReply;
+    
+    std::strncpy(newReply.threadUuid, threadUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(newReply.authorUuid, authorUuid.c_str(), Protocol::UUID_LENGTH - 1);
+    std::strncpy(newReply.body, body.c_str(), Protocol::MAX_BODY_LENGTH - 1);
+    
+    newReply.timestamp = std::time(nullptr);
+
+    _replies.push_back(newReply);
+    return &_replies.back();
+}
+
+const std::vector<User>& Database::getUsers() const {
+    return _users;
+}
+
+std::vector<Team*> Database::getTeamsForUser(const std::string& userUuid) {
+    std::vector<Team*> result;
+    for (const auto& sub : _subscriptions) {
+        if (std::string(sub.userUuid) == userUuid) {
+            Team* team = getTeamByUuid(sub.teamUuid);
+            if (team) result.push_back(team);
+        }
+    }
+    return result;
+}
+
+std::vector<User*> Database::getUsersInTeam(const std::string& teamUuid) {
+    std::vector<User*> result;
+    for (const auto& sub : _subscriptions) {
+        if (std::string(sub.teamUuid) == teamUuid) {
+            User* user = getUserByUuid(sub.userUuid);
+            if (user) result.push_back(user);
+        }
+    }
+    return result;
+}
+
+std::vector<PrivateMessage> Database::getPrivateMessagesBetween(const std::string& user1, const std::string& user2) {
+    std::vector<PrivateMessage> history;
+
+    for (const auto& msg : _privateMessages) {
+        std::string sender(msg.senderUuid);
+        std::string receiver(msg.receiverUuid);
+        if ((sender == user1 && receiver == user2) || (sender == user2 && receiver == user1)) {
+            history.push_back(msg);
+        }
+    }
+    std::sort(history.begin(), history.end(), [](const PrivateMessage& a, const PrivateMessage& b) {
+        return a.timestamp < b.timestamp;
+    });
+
+    return history;
+}
