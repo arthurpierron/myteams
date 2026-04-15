@@ -46,6 +46,11 @@ namespace Protocol {
         LIST_CHANNELS_RES = 0x1C,
         LIST_THREADS_RES = 0x1D,
         LIST_REPLIES_RES = 0x1E,
+        INFO_REQ = 0x1F,
+        INFO_USER_RES = 0x20,
+        INFO_TEAM_RES = 0x21,
+        INFO_CHANNEL_RES = 0x22,
+        INFO_THREAD_RES = 0x23,
         ERROR_RES = 0xFF,
     };
     #pragma pack(push, 1)
@@ -320,6 +325,38 @@ namespace Protocol {
         char authorUuid[UUID_LENGTH] = {0};
         time_t timestamp = 0;
         char replyBody[MAX_BODY_LENGTH] = {0};
+    };
+
+    struct InfoReq {
+        char teamUuid[UUID_LENGTH] = {0};
+        char channelUuid[UUID_LENGTH] = {0};
+        char threadUuid[UUID_LENGTH] = {0};
+    };
+
+    struct InfoUserRes {
+        char userUuid[UUID_LENGTH] = {0};
+        char userName[MAX_NAME_LENGTH] = {0};
+        uint8_t isLoggedIn = 0;
+    };
+
+    struct InfoTeamRes {
+        char teamUuid[UUID_LENGTH] = {0};
+        char teamName[MAX_NAME_LENGTH] = {0};
+        char teamDesc[MAX_DESCRIPTION_LENGTH] = {0};
+    };
+
+    struct InfoChannelRes {
+        char channelUuid[UUID_LENGTH] = {0};
+        char channelName[MAX_NAME_LENGTH] = {0};
+        char channelDesc[MAX_DESCRIPTION_LENGTH] = {0};
+    };
+
+    struct InfoThreadRes {
+        char threadUuid[UUID_LENGTH] = {0};
+        char authorUuid[UUID_LENGTH] = {0};
+        time_t timestamp = 0;
+        char threadTitle[MAX_NAME_LENGTH] = {0};
+        char threadBody[MAX_BODY_LENGTH] = {0};
     };
 
     enum class ErrorType : uint8_t {

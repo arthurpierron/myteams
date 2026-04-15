@@ -83,6 +83,7 @@ void Server::initCommandHandlers() {
     _commandHandlers[Protocol::OpCode::SUBSCRIBED_REQ] = &Server::handleSubscribedReq;
     _commandHandlers[Protocol::OpCode::MESSAGES_REQ] = &Server::handleMessagesReq;
     _commandHandlers[Protocol::OpCode::LIST_REQ] = &Server::handleListReq;
+    _commandHandlers[Protocol::OpCode::INFO_REQ] = &Server::handleInfoReq;
 }
 
 void Server::handleClientMessage(size_t index) {
@@ -559,5 +560,80 @@ void Server::handleListReq(int clientFd, const Protocol::PacketHeader& header) {
             Protocol::PacketHeader resHdr(Protocol::OpCode::LIST_TEAMS_RES, sizeof(res));
             write(clientFd, &resHdr, sizeof(resHdr)); write(clientFd, &res, sizeof(res));
         }
+    }
+}
+
+void Server::handleInfoReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::InfoReq req;
+    read(clientFd, &req, header.bodyLength);
+
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+    std::string userUuid = _clientSessions[clientFd];
+    std::string team(req.teamUuid);
+    std::string channel(req.channelUuid);
+    std::string thread(req.threadUuid);
+    if (!thread.empty()) {
+        Thread* th = _db.getThreadByUuid(thread);
+        if (!th) {
+            Protocol::ErrorRes err(Protocol::ErrorType::UNKNOWN_THREAD, thread);
+            Protocol::PacketHeader errHdr(Protocol::OpCode::ERROR_RES, sizeof(err));
+            write(clientFd, &errHdr, sizeof(errHdr)); write(clientFd, &err, sizeof(err));
+            return;
+        }
+        
+        Protocol::InfoThreadRes res;
+        std::strncpy(res.threadUuid, th->uuid, Protocol::UUID_LENGTH - 1);
+        std::strncpy(res.authorUuid, th->authorUuid, Protocol::UUID_LENGTH - 1);
+        res.timestamp = th->timestamp;
+        std::strncpy(res.threadTitle, th->title, Protocol::MAX_NAME_LENGTH - 1);
+        std::strncpy(res.threadBody, th->body, Protocol::MAX_BODY_LENGTH - 1);
+        
+        Protocol::PacketHeader resHdr(Protocol::OpCode::INFO_THREAD_RES, sizeof(res));
+        write(clientFd, &resHdr, sizeof(resHdr)); write(clientFd, &res, sizeof(res));
+    }
+    else if (!channel.empty()) {
+        Channel* ch = _db.getChannelByUuid(channel);
+        if (!ch) {
+            Protocol::ErrorRes err(Protocol::ErrorType::UNKNOWN_CHANNEL, channel);
+            Protocol::PacketHeader errHdr(Protocol::OpCode::ERROR_RES, sizeof(err));
+            write(clientFd, &errHdr, sizeof(errHdr)); write(clientFd, &err, sizeof(err));
+            return;
+        }
+        Protocol::InfoChannelRes res;
+        std::strncpy(res.channelUuid, ch->uuid, Protocol::UUID_LENGTH - 1);
+        std::strncpy(res.channelName, ch->name, Protocol::MAX_NAME_LENGTH - 1);
+        std::strncpy(res.channelDesc, ch->description, Protocol::MAX_DESCRIPTION_LENGTH - 1);
+        
+        Protocol::PacketHeader resHdr(Protocol::OpCode::INFO_CHANNEL_RES, sizeof(res));
+        write(clientFd, &resHdr, sizeof(resHdr)); write(clientFd, &res, sizeof(res));
+    }
+    else if (!team.empty()) {
+        Team* t = _db.getTeamByUuid(team);
+        if (!t) {
+            Protocol::ErrorRes err(Protocol::ErrorType::UNKNOWN_TEAM, team);
+            Protocol::PacketHeader errHdr(Protocol::OpCode::ERROR_RES, sizeof(err));
+            write(clientFd, &errHdr, sizeof(errHdr)); write(clientFd, &err, sizeof(err));
+            return;
+        }   
+        Protocol::InfoTeamRes res;
+        std::strncpy(res.teamUuid, t->uuid, Protocol::UUID_LENGTH - 1);
+        std::strncpy(res.teamName, t->name, Protocol::MAX_NAME_LENGTH - 1);
+        std::strncpy(res.teamDesc, t->description, Protocol::MAX_DESCRIPTION_LENGTH - 1);
+        
+        Protocol::PacketHeader resHdr(Protocol::OpCode::INFO_TEAM_RES, sizeof(res));
+        write(clientFd, &resHdr, sizeof(resHdr)); write(clientFd, &res, sizeof(res));
+    }
+    else {
+        User* u = _db.getUserByUuid(userUuid);
+        if (!u)
+            return;
+        Protocol::InfoUserRes res;
+        std::strncpy(res.userUuid, u->uuid, Protocol::UUID_LENGTH - 1);
+        std::strncpy(res.userName, u->name, Protocol::MAX_NAME_LENGTH - 1);
+        res.isLoggedIn = u->isLoggedIn ? 1 : 0;
+        
+        Protocol::PacketHeader resHdr(Protocol::OpCode::INFO_USER_RES, sizeof(res));
+        write(clientFd, &resHdr, sizeof(resHdr)); write(clientFd, &res, sizeof(res));
     }
 }
