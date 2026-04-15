@@ -82,6 +82,7 @@ void Server::initCommandHandlers() {
     _commandHandlers[Protocol::OpCode::USER_REQ] = &Server::handleUserReq;
     _commandHandlers[Protocol::OpCode::SUBSCRIBED_REQ] = &Server::handleSubscribedReq;
     _commandHandlers[Protocol::OpCode::MESSAGES_REQ] = &Server::handleMessagesReq;
+    _commandHandlers[Protocol::OpCode::LIST_REQ] = &Server::handleListReq;
 }
 
 void Server::handleClientMessage(size_t index) {
@@ -480,5 +481,77 @@ void Server::handleMessagesReq(int clientFd, const Protocol::PacketHeader& heade
         Protocol::PacketHeader resHeader(Protocol::OpCode::MESSAGES_RES, sizeof(resPayload));
         write(clientFd, &resHeader, sizeof(resHeader));
         write(clientFd, &resPayload, sizeof(resPayload));
+    }
+}
+
+void Server::handleListReq(int clientFd, const Protocol::PacketHeader& header) {
+    Protocol::ListReq req;
+    read(clientFd, &req, header.bodyLength);
+
+    if (_clientSessions.find(clientFd) == _clientSessions.end())
+        return;
+
+    std::string team(req.teamUuid);
+    std::string channel(req.channelUuid);
+    std::string thread(req.threadUuid);
+
+    if (!thread.empty()) {
+        if (_db.getThreadByUuid(thread) == nullptr) {
+            Protocol::ErrorRes err(Protocol::ErrorType::UNKNOWN_THREAD, thread);
+            Protocol::PacketHeader errHdr(Protocol::OpCode::ERROR_RES, sizeof(err));
+            write(clientFd, &errHdr, sizeof(errHdr)); write(clientFd, &err, sizeof(err));
+            return;
+        }
+        auto replies = _db.getRepliesByThread(thread);
+        for (const auto& rep : replies) {
+            Protocol::ListRepliesRes res;
+            std::strncpy(res.threadUuid, rep.threadUuid, Protocol::UUID_LENGTH - 1);
+            std::strncpy(res.authorUuid, rep.authorUuid, Protocol::UUID_LENGTH - 1);
+            res.timestamp = rep.timestamp;
+            std::strncpy(res.replyBody, rep.body, Protocol::MAX_BODY_LENGTH - 1);
+            Protocol::PacketHeader resHdr(Protocol::OpCode::LIST_REPLIES_RES, sizeof(res));
+            write(clientFd, &resHdr, sizeof(resHdr)); write(clientFd, &res, sizeof(res));
+        }
+    }
+    else if (!channel.empty()) {
+        auto threads = _db.getThreadsByChannel(channel);
+        for (const auto& th : threads) {
+            Protocol::ListThreadsRes res;
+            std::strncpy(res.threadUuid, th.uuid, Protocol::UUID_LENGTH - 1);
+            std::strncpy(res.authorUuid, th.authorUuid, Protocol::UUID_LENGTH - 1);
+            res.timestamp = th.timestamp;
+            std::strncpy(res.threadTitle, th.title, Protocol::MAX_NAME_LENGTH - 1);
+            std::strncpy(res.threadBody, th.body, Protocol::MAX_BODY_LENGTH - 1);
+            Protocol::PacketHeader resHdr(Protocol::OpCode::LIST_THREADS_RES, sizeof(res));
+            write(clientFd, &resHdr, sizeof(resHdr)); write(clientFd, &res, sizeof(res));
+        }
+    }
+    else if (!team.empty()) {
+        if (_db.getTeamByUuid(team) == nullptr) {
+            Protocol::ErrorRes err(Protocol::ErrorType::UNKNOWN_TEAM, team);
+            Protocol::PacketHeader errHdr(Protocol::OpCode::ERROR_RES, sizeof(err));
+            write(clientFd, &errHdr, sizeof(errHdr)); write(clientFd, &err, sizeof(err));
+            return;
+        }
+        auto channels = _db.getChannelsByTeam(team);
+        for (const auto& ch : channels) {
+            Protocol::ListChannelsRes res;
+            std::strncpy(res.channelUuid, ch.uuid, Protocol::UUID_LENGTH - 1);
+            std::strncpy(res.channelName, ch.name, Protocol::MAX_NAME_LENGTH - 1);
+            std::strncpy(res.channelDesc, ch.description, Protocol::MAX_DESCRIPTION_LENGTH - 1);
+            Protocol::PacketHeader resHdr(Protocol::OpCode::LIST_CHANNELS_RES, sizeof(res));
+            write(clientFd, &resHdr, sizeof(resHdr)); write(clientFd, &res, sizeof(res));
+        }
+    }
+    else {
+        auto teams = _db.getTeams();
+        for (const auto& t : teams) {
+            Protocol::ListTeamsRes res;
+            std::strncpy(res.teamUuid, t.uuid, Protocol::UUID_LENGTH - 1);
+            std::strncpy(res.teamName, t.name, Protocol::MAX_NAME_LENGTH - 1);
+            std::strncpy(res.teamDesc, t.description, Protocol::MAX_DESCRIPTION_LENGTH - 1);
+            Protocol::PacketHeader resHdr(Protocol::OpCode::LIST_TEAMS_RES, sizeof(res));
+            write(clientFd, &resHdr, sizeof(resHdr)); write(clientFd, &res, sizeof(res));
+        }
     }
 }

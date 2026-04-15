@@ -267,3 +267,31 @@ std::vector<PrivateMessage> Database::getPrivateMessagesBetween(const std::strin
 
     return history;
 }
+
+const std::vector<Team>& Database::getTeams() const {
+    return _teams;
+}
+
+std::vector<Channel> Database::getChannelsByTeam(const std::string& teamUuid) {
+    std::vector<Channel> result;
+    for (const auto& ch : _channels) {
+        if (std::string(ch.teamUuid) == teamUuid) result.push_back(ch);
+    }
+    return result;
+}
+
+std::vector<Thread> Database::getThreadsByChannel(const std::string& channelUuid) {
+    std::vector<Thread> result;
+    for (const auto& th : _threads) {
+        if (std::string(th.channelUuid) == channelUuid) result.push_back(th);
+    }
+    return result;
+}
+
+std::vector<Reply> Database::getRepliesByThread(const std::string& threadUuid) {
+    std::vector<Reply> result;
+    for (const auto& rep : _replies) {
+        if (std::string(rep.threadUuid) == threadUuid) result.push_back(rep);
+    }
+    return result;
+}

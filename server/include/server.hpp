@@ -53,5 +53,6 @@ private:
     void handleUserReq(int clientFd, const Protocol::PacketHeader& header);
     void handleSubscribedReq(int clientFd, const Protocol::PacketHeader& header);
     void handleMessagesReq(int clientFd, const Protocol::PacketHeader& header);
+    void handleListReq(int clientFd, const Protocol::PacketHeader& header);
     void disconnectClient(int clientFd);
 };

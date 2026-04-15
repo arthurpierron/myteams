@@ -41,6 +41,11 @@ namespace Protocol {
         SUBSCRIBED_TEAMS_RES = 0x17,
         MESSAGES_REQ = 0x18,
         MESSAGES_RES = 0x19,
+        LIST_REQ = 0x1A,
+        LIST_TEAMS_RES = 0x1B,
+        LIST_CHANNELS_RES = 0x1C,
+        LIST_THREADS_RES = 0x1D,
+        LIST_REPLIES_RES = 0x1E,
         ERROR_RES = 0xFF,
     };
     #pragma pack(push, 1)
@@ -190,6 +195,11 @@ namespace Protocol {
 
     struct UserReq {
         char userUuid[UUID_LENGTH];
+
+        UserReq(const std::string& uuid = "") {
+            std::memset(userUuid, 0, UUID_LENGTH);
+            std::strncpy(userUuid, uuid.c_str(), UUID_LENGTH - 1);
+        }
     };
 
     struct UserRes {
@@ -247,6 +257,39 @@ namespace Protocol {
             std::memset(messageBody, 0, MAX_BODY_LENGTH);
             std::strncpy(messageBody, body.c_str(), MAX_BODY_LENGTH - 1);
         }
+    };
+
+    struct ListReq {
+        char teamUuid[UUID_LENGTH];
+        char channelUuid[UUID_LENGTH];
+        char threadUuid[UUID_LENGTH];
+    };
+
+    struct ListTeamsRes {
+        char teamUuid[UUID_LENGTH];
+        char teamName[MAX_NAME_LENGTH];
+        char teamDesc[MAX_DESCRIPTION_LENGTH];
+    };
+
+    struct ListChannelsRes {
+        char channelUuid[UUID_LENGTH];
+        char channelName[MAX_NAME_LENGTH];
+        char channelDesc[MAX_DESCRIPTION_LENGTH];
+    };
+
+    struct ListThreadsRes {
+        char threadUuid[UUID_LENGTH];
+        char authorUuid[UUID_LENGTH];
+        time_t timestamp;
+        char threadTitle[MAX_NAME_LENGTH];
+        char threadBody[MAX_BODY_LENGTH];
+    };
+
+    struct ListRepliesRes {
+        char threadUuid[UUID_LENGTH];
+        char authorUuid[UUID_LENGTH];
+        time_t timestamp;
+        char replyBody[MAX_BODY_LENGTH];
     };
 
     enum class ErrorType : uint8_t {

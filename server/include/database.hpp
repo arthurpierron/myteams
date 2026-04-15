@@ -43,6 +43,10 @@ public:
     std::vector<PrivateMessage> getPrivateMessagesBetween(const std::string& user1, const std::string& user2);
     void logoutAllUsers();
     const std::vector<User>& getUsers() const;
+    const std::vector<Team>& getTeams() const;
+    std::vector<Channel> getChannelsByTeam(const std::string& teamUuid);
+    std::vector<Thread> getThreadsByChannel(const std::string& channelUuid);
+    std::vector<Reply> getRepliesByThread(const std::string& threadUuid);
 
 private:
     const std::string _saveFileName = "myteams.save";
