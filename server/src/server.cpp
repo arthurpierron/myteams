@@ -490,7 +490,6 @@ void Server::handleListReq(int clientFd, const Protocol::PacketHeader& header) {
 
     if (_clientSessions.find(clientFd) == _clientSessions.end())
         return;
-
     std::string team(req.teamUuid);
     std::string channel(req.channelUuid);
     std::string thread(req.threadUuid);
@@ -514,6 +513,13 @@ void Server::handleListReq(int clientFd, const Protocol::PacketHeader& header) {
         }
     }
     else if (!channel.empty()) {
+        if (_db.getChannelByUuid(channel) == nullptr) {
+            Protocol::ErrorRes err(Protocol::ErrorType::UNKNOWN_CHANNEL, channel);
+            Protocol::PacketHeader errHdr(Protocol::OpCode::ERROR_RES, sizeof(err));
+            write(clientFd, &errHdr, sizeof(errHdr)); 
+            write(clientFd, &err, sizeof(err));
+            return;
+        }
         auto threads = _db.getThreadsByChannel(channel);
         for (const auto& th : threads) {
             Protocol::ListThreadsRes res;

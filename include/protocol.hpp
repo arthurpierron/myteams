@@ -104,22 +104,27 @@ namespace Protocol {
     };
 
     struct CreateThreadReq {
-        char teamUuid[UUID_LENGTH];
-        char channelUuid[UUID_LENGTH];
-        char threadTitle[MAX_NAME_LENGTH];
-        char threadBody[MAX_BODY_LENGTH];
+        char teamUuid[UUID_LENGTH] = {0};
+        char channelUuid[UUID_LENGTH] = {0};
+        char threadTitle[MAX_NAME_LENGTH] = {0};
+        char threadBody[MAX_BODY_LENGTH] = {0};
     };
 
     struct ThreadCreatedEvt {
-        char threadUuid[UUID_LENGTH];
-        char userUuid[UUID_LENGTH];
-        time_t timestamp;
-        char threadTitle[MAX_NAME_LENGTH];
-        char threadBody[MAX_BODY_LENGTH];
+        char threadUuid[UUID_LENGTH] = {0};
+        char userUuid[UUID_LENGTH] = {0};
+        time_t timestamp = 0;
+        char threadTitle[MAX_NAME_LENGTH] = {0};
+        char threadBody[MAX_BODY_LENGTH] = {0};
     };
 
-    struct SubscribeReq {
+    struct SubscribedReq {
         char teamUuid[UUID_LENGTH];
+
+        SubscribedReq(const std::string& team = "") {
+            std::memset(teamUuid, 0, UUID_LENGTH);
+            std::strncpy(teamUuid, team.c_str(), UUID_LENGTH - 1);
+        }
     };
 
     struct SubscribeRes {
@@ -135,44 +140,59 @@ namespace Protocol {
         }
     };
 
-    struct UnsubscribeReq { char teamUuid[UUID_LENGTH]; };
+    struct UnsubscribeReq {
+        char teamUuid[UUID_LENGTH];
+
+        UnsubscribeReq(const std::string& team = "") {
+            std::memset(teamUuid, 0, UUID_LENGTH);
+            std::strncpy(teamUuid, team.c_str(), UUID_LENGTH - 1);
+        }
+    };
+
     struct UnsubscribeRes { 
         char userUuid[UUID_LENGTH]; 
         char teamUuid[UUID_LENGTH]; 
+
+        UnsubscribeRes(const std::string& user = "", const std::string& team = "") {
+            std::memset(userUuid, 0, UUID_LENGTH);
+            std::strncpy(userUuid, user.c_str(), UUID_LENGTH - 1);
+            std::memset(teamUuid, 0, UUID_LENGTH);
+            std::strncpy(teamUuid, team.c_str(), UUID_LENGTH - 1);
+        }
     };
 
     struct CreateTeamReq {
-        char teamName[MAX_NAME_LENGTH];
-        char teamDesc[MAX_DESCRIPTION_LENGTH];
+        char teamName[MAX_NAME_LENGTH] = {0};
+        char teamDesc[MAX_DESCRIPTION_LENGTH] = {0};
     };
     struct TeamCreatedEvt {
-        char teamUuid[UUID_LENGTH];
-        char teamName[MAX_NAME_LENGTH];
-        char teamDesc[MAX_DESCRIPTION_LENGTH];
+        char teamUuid[UUID_LENGTH] = {0};
+        char teamName[MAX_NAME_LENGTH] = {0};
+        char teamDesc[MAX_DESCRIPTION_LENGTH] = {0};
     };
 
     struct CreateChannelReq {
-        char teamUuid[UUID_LENGTH];
-        char channelName[MAX_NAME_LENGTH];
-        char channelDesc[MAX_DESCRIPTION_LENGTH];
+        char teamUuid[UUID_LENGTH] = {0};
+        char channelName[MAX_NAME_LENGTH] = {0};
+        char channelDesc[MAX_DESCRIPTION_LENGTH] = {0};
     };
     struct ChannelCreatedEvt {
-        char channelUuid[UUID_LENGTH];
-        char channelName[MAX_NAME_LENGTH];
-        char channelDesc[MAX_DESCRIPTION_LENGTH];
+        char channelUuid[UUID_LENGTH] = {0};
+        char channelName[MAX_NAME_LENGTH] = {0};
+        char channelDesc[MAX_DESCRIPTION_LENGTH] = {0};
     };
 
     struct CreateReplyReq {
-        char teamUuid[UUID_LENGTH];
-        char threadUuid[UUID_LENGTH];
-        char replyBody[MAX_BODY_LENGTH];
+        char teamUuid[UUID_LENGTH] = {0};
+        char threadUuid[UUID_LENGTH] = {0};
+        char replyBody[MAX_BODY_LENGTH] = {0};
     };
 
     struct ReplyCreatedEvt {
-        char teamUuid[UUID_LENGTH];
-        char threadUuid[UUID_LENGTH];
-        char userUuid[UUID_LENGTH];
-        char replyBody[MAX_BODY_LENGTH];
+        char teamUuid[UUID_LENGTH] = {0};
+        char threadUuid[UUID_LENGTH] = {0};
+        char userUuid[UUID_LENGTH] = {0};
+        char replyBody[MAX_BODY_LENGTH] = {0};
     };
 
     struct UsersReq {};
@@ -218,8 +238,13 @@ namespace Protocol {
         }
     };
 
-    struct SubscribedReq {
+    struct SubscribeReq {
         char teamUuid[UUID_LENGTH];
+
+        SubscribeReq(const std::string& team = "") {
+            std::memset(teamUuid, 0, UUID_LENGTH);
+            std::strncpy(teamUuid, team.c_str(), UUID_LENGTH - 1);
+        }
     };
 
     struct SubscribedTeamsRes {
@@ -241,6 +266,11 @@ namespace Protocol {
 
     struct MessagesReq {
         char targetUuid[UUID_LENGTH];
+
+        MessagesReq(const std::string& target = "") {
+            std::memset(targetUuid, 0, UUID_LENGTH);
+            std::strncpy(targetUuid, target.c_str(), UUID_LENGTH - 1);
+        }
     };
 
     struct MessagesRes {
@@ -260,36 +290,36 @@ namespace Protocol {
     };
 
     struct ListReq {
-        char teamUuid[UUID_LENGTH];
-        char channelUuid[UUID_LENGTH];
-        char threadUuid[UUID_LENGTH];
+        char teamUuid[UUID_LENGTH] = {0};
+        char channelUuid[UUID_LENGTH] = {0};
+        char threadUuid[UUID_LENGTH] = {0};
     };
 
     struct ListTeamsRes {
-        char teamUuid[UUID_LENGTH];
-        char teamName[MAX_NAME_LENGTH];
-        char teamDesc[MAX_DESCRIPTION_LENGTH];
+        char teamUuid[UUID_LENGTH] = {0};
+        char teamName[MAX_NAME_LENGTH] = {0};
+        char teamDesc[MAX_DESCRIPTION_LENGTH] = {0};
     };
 
     struct ListChannelsRes {
-        char channelUuid[UUID_LENGTH];
-        char channelName[MAX_NAME_LENGTH];
-        char channelDesc[MAX_DESCRIPTION_LENGTH];
+        char channelUuid[UUID_LENGTH] = {0};
+        char channelName[MAX_NAME_LENGTH] = {0};
+        char channelDesc[MAX_DESCRIPTION_LENGTH] = {0};
     };
 
     struct ListThreadsRes {
-        char threadUuid[UUID_LENGTH];
-        char authorUuid[UUID_LENGTH];
-        time_t timestamp;
-        char threadTitle[MAX_NAME_LENGTH];
-        char threadBody[MAX_BODY_LENGTH];
+        char threadUuid[UUID_LENGTH] = {0};
+        char authorUuid[UUID_LENGTH] = {0};
+        time_t timestamp = 0;
+        char threadTitle[MAX_NAME_LENGTH] = {0};
+        char threadBody[MAX_BODY_LENGTH] = {0};
     };
 
     struct ListRepliesRes {
-        char threadUuid[UUID_LENGTH];
-        char authorUuid[UUID_LENGTH];
-        time_t timestamp;
-        char replyBody[MAX_BODY_LENGTH];
+        char threadUuid[UUID_LENGTH] = {0};
+        char authorUuid[UUID_LENGTH] = {0};
+        time_t timestamp = 0;
+        char replyBody[MAX_BODY_LENGTH] = {0};
     };
 
     enum class ErrorType : uint8_t {

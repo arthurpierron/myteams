@@ -47,6 +47,7 @@ public:
     std::vector<Channel> getChannelsByTeam(const std::string& teamUuid);
     std::vector<Thread> getThreadsByChannel(const std::string& channelUuid);
     std::vector<Reply> getRepliesByThread(const std::string& threadUuid);
+    Channel* getChannelByUuid(const std::string& uuid);
 
 private:
     const std::string _saveFileName = "myteams.save";

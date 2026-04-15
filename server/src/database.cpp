@@ -295,3 +295,10 @@ std::vector<Reply> Database::getRepliesByThread(const std::string& threadUuid) {
     }
     return result;
 }
+
+Channel* Database::getChannelByUuid(const std::string& uuid) {
+    for (auto& ch : _channels) {
+        if (std::string(ch.uuid) == uuid) return &ch;
+    }
+    return nullptr;
+}
