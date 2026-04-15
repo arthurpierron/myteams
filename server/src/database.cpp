@@ -197,6 +197,7 @@ bool Database::isUserSubscribed(const std::string& userUuid, const std::string& 
 
 void Database::createPrivateMessage(const std::string& senderUuid, const std::string& receiverUuid, const std::string& body) {
     PrivateMessage msg;
+    std::memset(&msg, 0, sizeof(msg));
     std::strncpy(msg.senderUuid, senderUuid.c_str(), Protocol::UUID_LENGTH - 1);
     std::strncpy(msg.receiverUuid, receiverUuid.c_str(), Protocol::UUID_LENGTH - 1);
     std::strncpy(msg.body, body.c_str(), Protocol::MAX_BODY_LENGTH - 1);
