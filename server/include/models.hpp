@@ -24,37 +24,36 @@ struct Team {
 };
 
 struct Subscription {
-    char userUuid[Protocol::UUID_LENGTH];
-    char teamUuid[Protocol::UUID_LENGTH];
+    char userUuid[Protocol::UUID_LENGTH] = {0};
+    char teamUuid[Protocol::UUID_LENGTH] = {0};
 };
 
 struct Channel {
-    char uuid[Protocol::UUID_LENGTH];
-    char teamUuid[Protocol::UUID_LENGTH];
-    char name[Protocol::MAX_NAME_LENGTH];
-    char description[Protocol::MAX_DESCRIPTION_LENGTH];
+    char uuid[Protocol::UUID_LENGTH] = {0};
+    char teamUuid[Protocol::UUID_LENGTH] = {0};
+    char name[Protocol::MAX_NAME_LENGTH] = {0};
+    char description[Protocol::MAX_DESCRIPTION_LENGTH] = {0};
 };
 
-
 struct Thread {
-    char uuid[Protocol::UUID_LENGTH];
-    char channelUuid[Protocol::UUID_LENGTH];
-    char authorUuid[Protocol::UUID_LENGTH];
-    char title[Protocol::MAX_NAME_LENGTH];
-    char body[Protocol::MAX_BODY_LENGTH];
-    time_t timestamp;
+    char uuid[Protocol::UUID_LENGTH] = {0};
+    char channelUuid[Protocol::UUID_LENGTH] = {0};
+    char authorUuid[Protocol::UUID_LENGTH] = {0};
+    char title[Protocol::MAX_NAME_LENGTH] = {0};
+    char body[Protocol::MAX_BODY_LENGTH] = {0};
+    time_t timestamp = 0;
 };
 
 struct Reply {
-    char threadUuid[Protocol::UUID_LENGTH];
-    char authorUuid[Protocol::UUID_LENGTH];
-    char body[Protocol::MAX_BODY_LENGTH];
-    time_t timestamp;
+    char threadUuid[Protocol::UUID_LENGTH] = {0};
+    char authorUuid[Protocol::UUID_LENGTH] = {0};
+    char body[Protocol::MAX_BODY_LENGTH] = {0};
+    time_t timestamp = 0;
 };
 
 struct PrivateMessage {
-    char senderUuid[Protocol::UUID_LENGTH];
-    char receiverUuid[Protocol::UUID_LENGTH];
-    char body[Protocol::MAX_BODY_LENGTH];
-    time_t timestamp;
+    char senderUuid[Protocol::UUID_LENGTH] = {0};
+    char receiverUuid[Protocol::UUID_LENGTH] = {0};
+    char body[Protocol::MAX_BODY_LENGTH] = {0};
+    time_t timestamp = 0;
 };
