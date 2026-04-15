@@ -154,6 +154,66 @@ bool Client::parseCommand(const std::string& input) {
             std::cout << "Syntaxe incorrecte. Essayez : /unsubscribe \"team_uuid\"" << std::endl;
         }
         return true;
+    } else if (input.find("/use") == 0) {
+        _useTeamUuid = "";
+        _useChannelUuid = "";
+        _useThreadUuid = "";
+
+        size_t q1 = input.find('"');
+        size_t q2 = (q1 != std::string::npos) ? input.find('"', q1 + 1) : std::string::npos;
+        size_t q3 = (q2 != std::string::npos) ? input.find('"', q2 + 1) : std::string::npos;
+        size_t q4 = (q3 != std::string::npos) ? input.find('"', q3 + 1) : std::string::npos;
+        size_t q5 = (q4 != std::string::npos) ? input.find('"', q4 + 1) : std::string::npos;
+        size_t q6 = (q5 != std::string::npos) ? input.find('"', q5 + 1) : std::string::npos;
+
+        if (q1 != std::string::npos && q2 != std::string::npos)
+            _useTeamUuid = input.substr(q1 + 1, q2 - q1 - 1);
+        if (q3 != std::string::npos && q4 != std::string::npos)
+            _useChannelUuid = input.substr(q3 + 1, q4 - q3 - 1);
+        if (q5 != std::string::npos && q6 != std::string::npos)
+            _useThreadUuid = input.substr(q5 + 1, q6 - q5 - 1);
+
+        return true;
+    } else if (input.find("/create ") == 0) {
+        size_t q1 = input.find('"');
+        size_t q2 = (q1 != std::string::npos) ? input.find('"', q1 + 1) : std::string::npos;
+        size_t q3 = (q2 != std::string::npos) ? input.find('"', q2 + 1) : std::string::npos;
+        size_t q4 = (q3 != std::string::npos) ? input.find('"', q3 + 1) : std::string::npos;
+
+        std::string arg1 = (q1 != std::string::npos && q2 != std::string::npos) ? input.substr(q1 + 1, q2 - q1 - 1) : "";
+        std::string arg2 = (q3 != std::string::npos && q4 != std::string::npos) ? input.substr(q3 + 1, q4 - q3 - 1) : "";
+
+        if (arg1.empty()) return true;
+
+        if (_useTeamUuid.empty()) {
+            Protocol::CreateTeamReq req;
+            std::strncpy(req.teamName, arg1.c_str(), Protocol::MAX_NAME_LENGTH - 1);
+            std::strncpy(req.teamDesc, arg2.c_str(), Protocol::MAX_DESCRIPTION_LENGTH - 1);
+            sendPacket(Protocol::OpCode::CREATE_TEAM_REQ, &req, sizeof(req));
+        }
+        else if (_useChannelUuid.empty()) {
+            Protocol::CreateChannelReq req;
+            std::strncpy(req.teamUuid, _useTeamUuid.c_str(), Protocol::UUID_LENGTH - 1);
+            std::strncpy(req.channelName, arg1.c_str(), Protocol::MAX_NAME_LENGTH - 1);
+            std::strncpy(req.channelDesc, arg2.c_str(), Protocol::MAX_DESCRIPTION_LENGTH - 1);
+            sendPacket(Protocol::OpCode::CREATE_CHANNEL_REQ, &req, sizeof(req));
+        }
+        else if (_useThreadUuid.empty()) {
+            Protocol::CreateThreadReq req;
+            std::strncpy(req.teamUuid, _useTeamUuid.c_str(), Protocol::UUID_LENGTH - 1);
+            std::strncpy(req.channelUuid, _useChannelUuid.c_str(), Protocol::UUID_LENGTH - 1);
+            std::strncpy(req.threadTitle, arg1.c_str(), Protocol::MAX_NAME_LENGTH - 1);
+            std::strncpy(req.threadBody, arg2.c_str(), Protocol::MAX_BODY_LENGTH - 1);
+            sendPacket(Protocol::OpCode::CREATE_THREAD_REQ, &req, sizeof(req));
+        }
+        else {
+            Protocol::CreateReplyReq req;
+            std::strncpy(req.teamUuid, _useTeamUuid.c_str(), Protocol::UUID_LENGTH - 1);
+            std::strncpy(req.threadUuid, _useThreadUuid.c_str(), Protocol::UUID_LENGTH - 1);
+            std::strncpy(req.replyBody, arg1.c_str(), Protocol::MAX_BODY_LENGTH - 1);
+            sendPacket(Protocol::OpCode::CREATE_REPLY_REQ, &req, sizeof(req));
+        }
+        return true;
     } else {
         std::cout << "Commande non reconnue." << std::endl;
         return true;

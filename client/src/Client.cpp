@@ -134,6 +134,26 @@ bool Client::handleServerMessage() {
             client_print_unsubscribed(res->userUuid, res->teamUuid);
             break;
         }
+        case Protocol::OpCode::TEAM_CREATED_EVT: {
+            Protocol::TeamCreatedEvt* evt = reinterpret_cast<Protocol::TeamCreatedEvt*>(bodyBuffer.data());
+            client_print_team_created(evt->teamUuid, evt->teamName, evt->teamDesc);
+            break;
+        }
+        case Protocol::OpCode::CHANNEL_CREATED_EVT: {
+            Protocol::ChannelCreatedEvt* evt = reinterpret_cast<Protocol::ChannelCreatedEvt*>(bodyBuffer.data());
+            client_print_channel_created(evt->channelUuid, evt->channelName, evt->channelDesc);
+            break;
+        }
+        case Protocol::OpCode::THREAD_CREATED_EVT: {
+            Protocol::ThreadCreatedEvt* evt = reinterpret_cast<Protocol::ThreadCreatedEvt*>(bodyBuffer.data());
+            client_print_thread_created(evt->threadUuid, evt->userUuid, evt->timestamp, evt->threadTitle, evt->threadBody);
+            break;
+        }
+        case Protocol::OpCode::REPLY_CREATED_EVT: {
+            Protocol::ReplyCreatedEvt* evt = reinterpret_cast<Protocol::ReplyCreatedEvt*>(bodyBuffer.data());
+            client_print_reply_created(evt->threadUuid, evt->userUuid, evt->timestamp, evt->replyBody);
+            break;
+        }
         case Protocol::OpCode::ERROR_RES: {
             Protocol::ErrorRes* err = reinterpret_cast<Protocol::ErrorRes*>(bodyBuffer.data());
             switch (err->errorType) {

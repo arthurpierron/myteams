@@ -197,6 +197,7 @@ namespace Protocol {
         char teamUuid[UUID_LENGTH] = {0};
         char threadUuid[UUID_LENGTH] = {0};
         char userUuid[UUID_LENGTH] = {0};
+        time_t timestamp = 0;
         char replyBody[MAX_BODY_LENGTH] = {0};
     };
 

@@ -40,6 +40,10 @@ class Client {
         std::string _pendingUsername;
         std::string _myName;
         std::string _myUuid;
+
+        std::string _useTeamUuid;
+        std::string _useChannelUuid;
+        std::string _useThreadUuid;
 };
 
 #endif
