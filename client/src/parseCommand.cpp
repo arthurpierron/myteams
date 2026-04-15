@@ -92,14 +92,66 @@ bool Client::parseCommand(const std::string& input) {
 
         if (firstQuote != std::string::npos && secondQuote != std::string::npos && firstQuote != secondQuote) {
             std::string targetUuid = input.substr(firstQuote + 1, secondQuote - firstQuote - 1);
-            Protocol::UserReq req;
-            std::memset(req.userUuid, 0, Protocol::UUID_LENGTH);
-            std::strncpy(req.userUuid, targetUuid.c_str(), Protocol::UUID_LENGTH - 1);
-
+            Protocol::UserReq req(targetUuid);
             sendPacket(Protocol::OpCode::USER_REQ, &req, sizeof(req));
             
         } else {
             std::cout << "Syntaxe incorrecte. Essayez : /user \"user_uuid\"" << std::endl;
+        }
+        return true;
+    } else if (input.find("/messages ") == 0) {
+        size_t firstQuote = input.find('"');
+        size_t secondQuote = (firstQuote != std::string::npos) ? input.find('"', firstQuote + 1) : std::string::npos;
+
+        if (firstQuote != std::string::npos && secondQuote != std::string::npos && firstQuote != secondQuote) {
+            std::string targetUuid = input.substr(firstQuote + 1, secondQuote - firstQuote - 1);
+            Protocol::MessagesReq req(targetUuid);
+            sendPacket(Protocol::OpCode::MESSAGES_REQ, &req, sizeof(req));
+            
+        } else {
+            std::cout << "Syntaxe incorrecte. Essayez : /messages \"user_uuid\"" << std::endl;
+        }
+        return true;
+    } else if (input.find("/subscribe ") == 0) {
+        size_t firstQuote = input.find('"');
+        size_t secondQuote = (firstQuote != std::string::npos) ? input.find('"', firstQuote + 1) : std::string::npos;
+
+        if (firstQuote != std::string::npos && secondQuote != std::string::npos && firstQuote != secondQuote) {
+            std::string teamUuid = input.substr(firstQuote + 1, secondQuote - firstQuote - 1);
+            
+            Protocol::SubscribeReq req(teamUuid);
+            sendPacket(Protocol::OpCode::SUBSCRIBE_REQ, &req, sizeof(req));
+            
+        } else {
+            std::cout << "Syntaxe incorrecte. Essayez : /subscribe \"team_uuid\"" << std::endl;
+        }
+        return true;
+    } else if (input.find("/subscribed") == 0) {
+        size_t firstQuote = input.find('"');
+        size_t secondQuote = (firstQuote != std::string::npos) ? input.find('"', firstQuote + 1) : std::string::npos;
+        if (firstQuote != std::string::npos && secondQuote != std::string::npos && firstQuote != secondQuote) {
+            std::string teamUuid = input.substr(firstQuote + 1, secondQuote - firstQuote - 1);
+            
+            Protocol::SubscribedReq req(teamUuid);
+            sendPacket(Protocol::OpCode::SUBSCRIBED_REQ, &req, sizeof(req));
+        } 
+        else {
+            Protocol::SubscribedReq req("");
+            sendPacket(Protocol::OpCode::SUBSCRIBED_REQ, &req, sizeof(req));
+        }
+        return true;
+    } else if (input.find("/unsubscribe ") == 0) {
+        size_t firstQuote = input.find('"');
+        size_t secondQuote = (firstQuote != std::string::npos) ? input.find('"', firstQuote + 1) : std::string::npos;
+
+        if (firstQuote != std::string::npos && secondQuote != std::string::npos && firstQuote != secondQuote) {
+            std::string teamUuid = input.substr(firstQuote + 1, secondQuote - firstQuote - 1);
+            
+            Protocol::UnsubscribeReq req(teamUuid);
+            sendPacket(Protocol::OpCode::UNSUBSCRIBE_REQ, &req, sizeof(req));
+            
+        } else {
+            std::cout << "Syntaxe incorrecte. Essayez : /unsubscribe \"team_uuid\"" << std::endl;
         }
         return true;
     } else {

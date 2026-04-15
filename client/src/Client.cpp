@@ -100,6 +100,40 @@ bool Client::handleServerMessage() {
             client_print_user(user->userUuid, user->userName, user->isLoggedIn);
             break;
         }
+        case Protocol::OpCode::MESSAGES_RES: {
+            int nbMessages = header.bodyLength / sizeof(Protocol::MessagesRes);
+            Protocol::MessagesRes* messagesArray = reinterpret_cast<Protocol::MessagesRes*>(bodyBuffer.data());
+            for (int i = 0; i < nbMessages; ++i) {
+                client_private_message_print_messages(
+                    messagesArray[i].senderUuid,
+                    messagesArray[i].timestamp,
+                    messagesArray[i].messageBody
+                );
+            }
+            break;
+        }
+        case Protocol::OpCode::SUBSCRIBE_RES: {
+            Protocol::SubscribeRes* res = reinterpret_cast<Protocol::SubscribeRes*>(bodyBuffer.data());
+            client_print_subscribed(res->userUuid, res->teamUuid);
+            break;
+        }
+        case Protocol::OpCode::SUBSCRIBED_TEAMS_RES: {
+            int nbTeams = header.bodyLength / sizeof(Protocol::SubscribedTeamsRes);
+            Protocol::SubscribedTeamsRes* teamsArray = reinterpret_cast<Protocol::SubscribedTeamsRes*>(bodyBuffer.data());
+            for (int i = 0; i < nbTeams; ++i) {
+                client_print_teams(
+                    teamsArray[i].teamUuid,
+                    teamsArray[i].teamName,
+                    teamsArray[i].teamDescription
+                );
+            }
+            break;
+        }
+        case Protocol::OpCode::UNSUBSCRIBE_RES: {
+            Protocol::UnsubscribeRes* res = reinterpret_cast<Protocol::UnsubscribeRes*>(bodyBuffer.data());
+            client_print_unsubscribed(res->userUuid, res->teamUuid);
+            break;
+        }
         case Protocol::OpCode::ERROR_RES: {
             Protocol::ErrorRes* err = reinterpret_cast<Protocol::ErrorRes*>(bodyBuffer.data());
             switch (err->errorType) {
