@@ -51,6 +51,8 @@ namespace Protocol {
         INFO_TEAM_RES = 0x21,
         INFO_CHANNEL_RES = 0x22,
         INFO_THREAD_RES = 0x23,
+        USER_LOGGED_IN_EVT = 0x24,
+        USER_LOGGED_OUT_EVT = 0x25,
         ERROR_RES = 0xFF,
     };
     #pragma pack(push, 1)
@@ -358,6 +360,20 @@ namespace Protocol {
         time_t timestamp = 0;
         char threadTitle[MAX_NAME_LENGTH] = {0};
         char threadBody[MAX_BODY_LENGTH] = {0};
+    };
+
+    struct UserEvent {
+        char userUuid[UUID_LENGTH];
+        char userName[MAX_NAME_LENGTH];
+
+        UserEvent(const std::string& uuid = "", const std::string& name = "") {
+            std::memset(userUuid, 0, UUID_LENGTH);
+            std::strncpy(userUuid, uuid.c_str(), UUID_LENGTH - 1);
+            
+            std::memset(userName, 0, MAX_NAME_LENGTH);
+            std::strncpy(userName, name.c_str(), MAX_NAME_LENGTH - 1);
+        }
+
     };
 
     enum class ErrorType : uint8_t {

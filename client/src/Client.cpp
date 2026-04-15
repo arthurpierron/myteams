@@ -82,7 +82,7 @@ bool Client::handleServerMessage() {
             int nbUsers = header.bodyLength / sizeof(Protocol::UsersRes);
             Protocol::UsersRes* usersArray = reinterpret_cast<Protocol::UsersRes*>(bodyBuffer.data());
             for (int i = 0; i < nbUsers; ++i) {
-                client_print_user(
+                client_print_users(
                     usersArray[i].userUuid,
                     usersArray[i].userName,
                     usersArray[i].isLoggedIn
@@ -152,6 +152,16 @@ bool Client::handleServerMessage() {
         case Protocol::OpCode::REPLY_CREATED_EVT: {
             Protocol::ReplyCreatedEvt* evt = reinterpret_cast<Protocol::ReplyCreatedEvt*>(bodyBuffer.data());
             client_print_reply_created(evt->threadUuid, evt->userUuid, evt->timestamp, evt->replyBody);
+            break;
+        }
+        case Protocol::OpCode::USER_LOGGED_IN_EVT: {
+            Protocol::UserEvent* evt = reinterpret_cast<Protocol::UserEvent*>(bodyBuffer.data());
+            client_event_logged_in(evt->userUuid, evt->userName);
+            break;
+        }
+        case Protocol::OpCode::USER_LOGGED_OUT_EVT: {
+            Protocol::UserEvent* evt = reinterpret_cast<Protocol::UserEvent*>(bodyBuffer.data());
+            client_event_logged_out(evt->userUuid, evt->userName);
             break;
         }
         case Protocol::OpCode::ERROR_RES: {
