@@ -42,7 +42,8 @@ private:
     void handleSendMsgRequest(int clientFd, const Protocol::PacketHeader& header);
     void handleLogoutRequest(int clientFd, const Protocol::PacketHeader& header);
     void handleUnknownCommand(int clientFd, const Protocol::PacketHeader& header);
-    void broadcastToAll(const Protocol::PacketHeader& header, const void* payload);
+    void broadcastToAll(const Protocol::PacketHeader& header, const void* payload, int excludeFd = -1);
+    void broadcastToTeam(const std::string& teamUuid, const Protocol::PacketHeader& header, const void* payload, int excludeFd = -1);
     void handleCreateThreadReq(int clientFd, const Protocol::PacketHeader& header);
     void handleSubscribeReq(int clientFd, const Protocol::PacketHeader& header);
     void handleUnsubscribeReq(int clientFd, const Protocol::PacketHeader& header);

@@ -151,7 +151,11 @@ bool Client::handleServerMessage() {
         }
         case Protocol::OpCode::REPLY_CREATED_EVT: {
             Protocol::ReplyCreatedEvt* evt = reinterpret_cast<Protocol::ReplyCreatedEvt*>(bodyBuffer.data());
-            client_print_reply_created(evt->threadUuid, evt->userUuid, evt->timestamp, evt->replyBody);
+            if (_myUuid == evt->userUuid) {
+                client_print_reply_created(evt->threadUuid, evt->userUuid, evt->timestamp, evt->replyBody);
+            } else {
+                client_event_thread_reply_received(evt->teamUuid, evt->threadUuid, evt->userUuid, evt->replyBody);
+            }
             break;
         }
         case Protocol::OpCode::USER_LOGGED_IN_EVT: {

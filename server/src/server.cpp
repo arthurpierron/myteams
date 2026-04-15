@@ -59,15 +59,20 @@ void Server::handleNewConnection() {
 void Server::disconnectClient(int clientFd) {
     if (_clientSessions.find(clientFd) != _clientSessions.end()) {
         std::string userUuid = _clientSessions[clientFd];
-        
         User* user = _db.getUserByUuid(userUuid);
-        if (user) user->isLoggedIn = false;
-        
+
+        Protocol::UserEvent evtPayload;
+        std::strncpy(evtPayload.userUuid, userUuid.c_str(), Protocol::UUID_LENGTH - 1);
+        if (user) {
+            user->isLoggedIn = false;
+            std::strncpy(evtPayload.userName, user->name, Protocol::MAX_NAME_LENGTH - 1);
+        }
         server_event_user_logged_out(userUuid.c_str());
         _clientSessions.erase(clientFd);
+        Protocol::PacketHeader evtHeader(Protocol::OpCode::USER_LOGGED_OUT_EVT, sizeof(evtPayload));
+        broadcastToAll(evtHeader, &evtPayload);
     }
 }
-
 void Server::initCommandHandlers() {
     _commandHandlers[Protocol::OpCode::LOGIN_REQ] = &Server::handleLoginRequest;
     _commandHandlers[Protocol::OpCode::SEND_MSG_REQ] = &Server::handleSendMsgRequest;
@@ -125,6 +130,11 @@ void Server::handleLoginRequest(int clientFd, const Protocol::PacketHeader& head
     Protocol::PacketHeader responseHeader(Protocol::OpCode::LOGIN_RES, sizeof(responsePayload));
     write(clientFd, &responseHeader, sizeof(responseHeader));
     write(clientFd, &responsePayload, sizeof(responsePayload));
+    Protocol::UserEvent evtPayload;
+    std::strncpy(evtPayload.userUuid, user->uuid, Protocol::UUID_LENGTH - 1);
+    std::strncpy(evtPayload.userName, user->name, Protocol::MAX_NAME_LENGTH - 1);
+    Protocol::PacketHeader evtHeader(Protocol::OpCode::USER_LOGGED_IN_EVT, sizeof(evtPayload));
+    broadcastToAll(evtHeader, &evtPayload, clientFd);
 }
 
 void Server::handleSendMsgRequest(int clientFd, const Protocol::PacketHeader& header) {
@@ -196,11 +206,23 @@ void Server::run() {
     }
 }
 
-void Server::broadcastToAll(const Protocol::PacketHeader& header, const void* payload) {
+void Server::broadcastToAll(const Protocol::PacketHeader& header, const void* payload, int excludeFd) {
     for (const auto& pair : _clientSessions) {
-        int targetFd = pair.first;
-        write(targetFd, &header, sizeof(header));
-        write(targetFd, payload, header.bodyLength);
+        if (pair.first != excludeFd) {
+            int targetFd = pair.first;
+            write(targetFd, &header, sizeof(header));
+            write(targetFd, payload, header.bodyLength);
+        }
+    }
+}
+
+void Server::broadcastToTeam(const std::string& teamUuid, const Protocol::PacketHeader& header, const void* payload, int excludeFd) {
+    for (const auto& pair : _clientSessions) {
+        if (pair.first != excludeFd && _db.isUserSubscribed(pair.second, teamUuid)) {
+            int targetFd = pair.first;
+            write(targetFd, &header, sizeof(header));
+            write(targetFd, payload, header.bodyLength);
+        }
     }
 }
 
@@ -385,9 +407,11 @@ void Server::handleCreateReplyReq(int clientFd, const Protocol::PacketHeader& he
     std::strncpy(evtPayload.threadUuid, targetThread.c_str(), Protocol::UUID_LENGTH - 1);
     std::strncpy(evtPayload.userUuid, userUuid.c_str(), Protocol::UUID_LENGTH - 1);
     std::strncpy(evtPayload.replyBody, newReply->body, Protocol::MAX_BODY_LENGTH - 1);
-
+    evtPayload.timestamp = newReply->timestamp;
     Protocol::PacketHeader evtHeader(Protocol::OpCode::REPLY_CREATED_EVT, sizeof(evtPayload));
-    broadcastToAll(evtHeader, &evtPayload);
+    write(clientFd, &evtHeader, sizeof(evtHeader));
+    write(clientFd, &evtPayload, sizeof(evtPayload));
+    broadcastToTeam(targetTeam, evtHeader, &evtPayload, clientFd);
 }
 
 void Server::handleUsersReq(int clientFd, const Protocol::PacketHeader& header) {
