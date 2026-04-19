@@ -134,8 +134,7 @@ bool Client::parseCommand(const std::string& input) {
             
             Protocol::SubscribedReq req(teamUuid);
             sendPacket(Protocol::OpCode::SUBSCRIBED_REQ, &req, sizeof(req));
-        } 
-        else {
+        } else {
             Protocol::SubscribedReq req("");
             sendPacket(Protocol::OpCode::SUBSCRIBED_REQ, &req, sizeof(req));
         }
@@ -190,29 +189,40 @@ bool Client::parseCommand(const std::string& input) {
             std::strncpy(req.teamName, arg1.c_str(), Protocol::MAX_NAME_LENGTH - 1);
             std::strncpy(req.teamDesc, arg2.c_str(), Protocol::MAX_DESCRIPTION_LENGTH - 1);
             sendPacket(Protocol::OpCode::CREATE_TEAM_REQ, &req, sizeof(req));
-        }
-        else if (_useChannelUuid.empty()) {
+        } else if (_useChannelUuid.empty()) {
             Protocol::CreateChannelReq req;
             std::strncpy(req.teamUuid, _useTeamUuid.c_str(), Protocol::UUID_LENGTH - 1);
             std::strncpy(req.channelName, arg1.c_str(), Protocol::MAX_NAME_LENGTH - 1);
             std::strncpy(req.channelDesc, arg2.c_str(), Protocol::MAX_DESCRIPTION_LENGTH - 1);
             sendPacket(Protocol::OpCode::CREATE_CHANNEL_REQ, &req, sizeof(req));
-        }
-        else if (_useThreadUuid.empty()) {
+        } else if (_useThreadUuid.empty()) {
             Protocol::CreateThreadReq req;
             std::strncpy(req.teamUuid, _useTeamUuid.c_str(), Protocol::UUID_LENGTH - 1);
             std::strncpy(req.channelUuid, _useChannelUuid.c_str(), Protocol::UUID_LENGTH - 1);
             std::strncpy(req.threadTitle, arg1.c_str(), Protocol::MAX_NAME_LENGTH - 1);
             std::strncpy(req.threadBody, arg2.c_str(), Protocol::MAX_BODY_LENGTH - 1);
             sendPacket(Protocol::OpCode::CREATE_THREAD_REQ, &req, sizeof(req));
-        }
-        else {
+        } else {
             Protocol::CreateReplyReq req;
             std::strncpy(req.teamUuid, _useTeamUuid.c_str(), Protocol::UUID_LENGTH - 1);
             std::strncpy(req.threadUuid, _useThreadUuid.c_str(), Protocol::UUID_LENGTH - 1);
             std::strncpy(req.replyBody, arg1.c_str(), Protocol::MAX_BODY_LENGTH - 1);
             sendPacket(Protocol::OpCode::CREATE_REPLY_REQ, &req, sizeof(req));
         }
+        return true;
+    } else if (input == "/list") {
+        Protocol::ListReq req;
+        if (!_useTeamUuid.empty()) std::strncpy(req.teamUuid, _useTeamUuid.c_str(), Protocol::UUID_LENGTH - 1);
+        if (!_useChannelUuid.empty()) std::strncpy(req.channelUuid, _useChannelUuid.c_str(), Protocol::UUID_LENGTH - 1);
+        if (!_useThreadUuid.empty()) std::strncpy(req.threadUuid, _useThreadUuid.c_str(), Protocol::UUID_LENGTH - 1);
+        sendPacket(Protocol::OpCode::LIST_REQ, &req, sizeof(req));
+        return true;
+    } else if (input == "/info") {
+        Protocol::InfoReq req;
+        if (!_useTeamUuid.empty()) std::strncpy(req.teamUuid, _useTeamUuid.c_str(), Protocol::UUID_LENGTH - 1);
+        if (!_useChannelUuid.empty()) std::strncpy(req.channelUuid, _useChannelUuid.c_str(), Protocol::UUID_LENGTH - 1);
+        if (!_useThreadUuid.empty()) std::strncpy(req.threadUuid, _useThreadUuid.c_str(), Protocol::UUID_LENGTH - 1);
+        sendPacket(Protocol::OpCode::INFO_REQ, &req, sizeof(req));
         return true;
     } else {
         std::cout << "Commande non reconnue." << std::endl;

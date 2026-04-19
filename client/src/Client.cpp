@@ -168,6 +168,54 @@ bool Client::handleServerMessage() {
             client_event_logged_out(evt->userUuid, evt->userName);
             break;
         }
+        case Protocol::OpCode::LIST_TEAMS_RES: {
+            int nb = header.bodyLength / sizeof(Protocol::ListTeamsRes);
+            Protocol::ListTeamsRes* arr = reinterpret_cast<Protocol::ListTeamsRes*>(bodyBuffer.data());
+            for (int i = 0; i < nb; ++i)
+                client_print_teams(arr[i].teamUuid, arr[i].teamName, arr[i].teamDesc);
+            break;
+        }
+        case Protocol::OpCode::LIST_CHANNELS_RES: {
+            int nb = header.bodyLength / sizeof(Protocol::ListChannelsRes);
+            Protocol::ListChannelsRes* arr = reinterpret_cast<Protocol::ListChannelsRes*>(bodyBuffer.data());
+            for (int i = 0; i < nb; ++i)
+                client_team_print_channels(arr[i].channelUuid, arr[i].channelName, arr[i].channelDesc);
+            break;
+        }
+        case Protocol::OpCode::LIST_THREADS_RES: {
+            int nb = header.bodyLength / sizeof(Protocol::ListThreadsRes);
+            Protocol::ListThreadsRes* arr = reinterpret_cast<Protocol::ListThreadsRes*>(bodyBuffer.data());
+            for (int i = 0; i < nb; ++i)
+                client_channel_print_threads(arr[i].threadUuid, arr[i].authorUuid, arr[i].timestamp, arr[i].threadTitle, arr[i].threadBody);
+            break;
+        }
+        case Protocol::OpCode::LIST_REPLIES_RES: {
+            int nb = header.bodyLength / sizeof(Protocol::ListRepliesRes);
+            Protocol::ListRepliesRes* arr = reinterpret_cast<Protocol::ListRepliesRes*>(bodyBuffer.data());
+            for (int i = 0; i < nb; ++i)
+                client_thread_print_replies(arr[i].threadUuid, arr[i].authorUuid, arr[i].timestamp, arr[i].replyBody);
+            break;
+        }
+        case Protocol::OpCode::INFO_USER_RES: {
+            Protocol::InfoUserRes* res = reinterpret_cast<Protocol::InfoUserRes*>(bodyBuffer.data());
+            client_print_user(res->userUuid, res->userName, res->isLoggedIn);
+            break;
+        }
+        case Protocol::OpCode::INFO_TEAM_RES: {
+            Protocol::InfoTeamRes* res = reinterpret_cast<Protocol::InfoTeamRes*>(bodyBuffer.data());
+            client_print_team(res->teamUuid, res->teamName, res->teamDesc);
+            break;
+        }
+        case Protocol::OpCode::INFO_CHANNEL_RES: {
+            Protocol::InfoChannelRes* res = reinterpret_cast<Protocol::InfoChannelRes*>(bodyBuffer.data());
+            client_print_channel(res->channelUuid, res->channelName, res->channelDesc);
+            break;
+        }
+        case Protocol::OpCode::INFO_THREAD_RES: {
+            Protocol::InfoThreadRes* res = reinterpret_cast<Protocol::InfoThreadRes*>(bodyBuffer.data());
+            client_print_thread(res->threadUuid, res->authorUuid, res->timestamp, res->threadTitle, res->threadBody);
+            break;
+        }
         case Protocol::OpCode::ERROR_RES: {
             Protocol::ErrorRes* err = reinterpret_cast<Protocol::ErrorRes*>(bodyBuffer.data());
             switch (err->errorType) {
